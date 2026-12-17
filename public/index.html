@@ -352,9 +352,23 @@
     const mCanvas = document.getElementById('minimap'), mCtx = mCanvas.getContext('2d');
     const sCanvas = document.getElementById('snow-overlay'), sCtx = sCanvas.getContext('2d');
 
+    let dpr = 1;
     function resize() {
-      canvas.width = sCanvas.width = window.innerWidth;
-      canvas.height = sCanvas.height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth, h = window.innerHeight;
+      canvas.style.width = sCanvas.style.width = w + 'px';
+      canvas.style.height = sCanvas.style.height = h + 'px';
+      canvas.width = sCanvas.width = Math.floor(w * dpr);
+      canvas.height = sCanvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const mSize = w <= 768 ? 96 : 150;
+      mCanvas.style.width = mSize + 'px';
+      mCanvas.style.height = mSize + 'px';
+      mCanvas.width = Math.floor(mSize * dpr);
+      mCanvas.height = Math.floor(mSize * dpr);
+      mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     window.addEventListener('resize', resize); resize();
 
@@ -1006,8 +1020,8 @@
       if (cfg.snow) {
         for (const sf of snowflakes) {
           sf.y += sf.vy; sf.x += sf.vx;
-          if (sf.y > canvas.height) { sf.y = -5; sf.x = Math.random() * canvas.width; }
-          if (sf.x < 0) sf.x = canvas.width; if (sf.x > canvas.width) sf.x = 0;
+          if (sf.y > window.innerHeight) { sf.y = -5; sf.x = Math.random() * window.innerWidth; }
+          if (sf.x < 0) sf.x = window.innerWidth; if (sf.x > window.innerWidth) sf.x = 0;
         }
       }
       if (!gameStarted) return;
@@ -1225,7 +1239,7 @@
       }
     }
     function draw() {
-      sCtx.clearRect(0, 0, sCanvas.width, sCanvas.height);
+      sCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       if (cfg.snow && isEventActive && !gameStarted) {
         sCtx.fillStyle = 'rgba(255, 255, 255, 0.8)';
         for (const sf of snowflakes) {
@@ -1233,8 +1247,8 @@
         }
       }
 
-      ctx.fillStyle = isNight ? '#1b202b' : '#3a414e'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.save(); ctx.translate(canvas.width / 2 - car.x, canvas.height / 2 - car.y);
+      ctx.fillStyle = isNight ? '#1b202b' : '#3a414e'; ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+      ctx.save(); ctx.translate(window.innerWidth / 2 - car.x, window.innerHeight / 2 - car.y);
 
       ctx.fillStyle = isNight ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.55)';
       for (let gx = 1; gx < GRID; gx++) {
@@ -1367,7 +1381,7 @@
         }
       }
 
-      const mw = mCanvas.width, mh = mCanvas.height;
+      const mw = mCanvas.width / dpr, mh = mCanvas.height / dpr;
       mCtx.fillStyle = '#151c2c'; mCtx.fillRect(0, 0, mw, mh);
       mCtx.save();
       if (radarZoomed) {
@@ -1426,6 +1440,7 @@
   </script>
 </body>
 </html>
+
 
 
 

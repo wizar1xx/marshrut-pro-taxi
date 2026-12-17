@@ -165,8 +165,9 @@
         <label>Личный профиль водителя</label>
         <div class="profile-bar">
           <select class="profile-select" id="profile-select"></select>
+          <button class="btn-mini" id="rename-profile-btn" title="Изменить имя">✏️</button>
           <button class="btn-mini" id="toggle-new-btn">+ Новый</button>
-          <button class="btn-mini del" id="del-profile-btn">✕</button>
+          <button class="btn-mini del" id="del-profile-btn" title="Удалить">✕</button>
         </div>
         <div id="new-profile-row" style="display:none; gap:6px; margin-top:8px;">
           <input type="text" id="new-profile-name" class="field-input" placeholder="Имя нового водителя..." maxlength="16" />
@@ -381,8 +382,11 @@
     });
     let db = JSON.parse(localStorage.getItem('ypro_profiles_v4') || 'null');
     if (!db || !db.list || Object.keys(db.list).length === 0) {
-      db = { current: 'p1', list: { p1: defaultProfile('Степан') } };
+      const randNum = Math.floor(1000 + Math.random() * 9000);
+      const firstId = 'drv_' + Date.now() + '_' + randNum;
+      db = { deviceId: firstId, current: firstId, list: { [firstId]: defaultProfile('Водитель #' + randNum) } };
     }
+    if (!db.deviceId) db.deviceId = 'dev_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
     let save = db.list[db.current] || Object.values(db.list)[0];
     if (!save.fleet) save.fleet = { solaris: 0, k5: 0, merc: 0 };
     function syncLeaderToServer() {
@@ -394,7 +398,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id: db.current + '_' + save.name,
+          id: db.deviceId + '_' + db.current,
           name: save.name,
           money: save.money,
           rating: save.rating,
@@ -448,6 +452,12 @@
       db.list[id] = defaultProfile(name.slice(0, 16));
       db.current = id; persist(); refreshProfileMenu();
       inp.value = ''; document.getElementById('new-profile-row').style.display = 'none';
+    };
+        document.getElementById('rename-profile-btn').onclick = () => {
+      const newName = prompt('Введите ваше имя водителя:', save.name);
+      if (!newName || !newName.trim()) return;
+      save.name = newName.trim().slice(0, 16);
+      persist(); refreshProfileMenu();
     };
     document.getElementById('del-profile-btn').onclick = () => {
       if (Object.keys(db.list).length <= 1) return alert('Нельзя удалить единственный профиль');
@@ -1404,6 +1414,7 @@
   </script>
 </body>
 </html>
+
 
 
 

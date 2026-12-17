@@ -390,18 +390,24 @@
     let save = db.list[db.current] || Object.values(db.list)[0];
     if (!save.fleet) save.fleet = { solaris: 0, k5: 0, merc: 0 };
     function syncLeaderToServer() {
-      if (!save || !save.name) return;
-      const fl = save.fleet ? ((save.fleet.solaris || 0) + (save.fleet.k5 || 0) + (save.fleet.merc || 0)) : 0;
-      const ord = (save.history || []).length;
-      const sc = Math.round((save.money || 0) + ord * 250 + fl * 500);
+      if (!db || !db.list) return;
+      const profiles = Object.values(db.list);
+      if (profiles.length === 0) return;
+      let best = profiles[0];
+      for (const p of profiles) {
+        if (calcCareerScore(p) > calcCareerScore(best)) best = p;
+      }
+      const fl = best.fleet ? ((best.fleet.solaris || 0) + (best.fleet.k5 || 0) + (best.fleet.merc || 0)) : 0;
+      const ord = (best.history || []).length;
+      const sc = calcCareerScore(best);
       fetch('/api/leaders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id: db.deviceId + '_' + db.current,
-          name: save.name,
-          money: save.money,
-          rating: save.rating,
+          deviceId: db.deviceId,
+          name: best.name,
+          money: best.money,
+          rating: best.rating,
           orders: ord,
           fleetCount: fl,
           score: sc
@@ -1420,6 +1426,7 @@
   </script>
 </body>
 </html>
+
 
 
 

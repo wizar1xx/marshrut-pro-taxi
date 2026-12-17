@@ -459,6 +459,12 @@
       save.name = newName.trim().slice(0, 16);
       persist(); refreshProfileMenu();
     };
+        document.getElementById('rename-profile-btn').onclick = () => {
+      const newName = prompt('Введите ваше имя водителя:', save.name);
+      if (!newName || !newName.trim()) return;
+      save.name = newName.trim().slice(0, 16);
+      persist(); refreshProfileMenu();
+    };
     document.getElementById('del-profile-btn').onclick = () => {
       if (Object.keys(db.list).length <= 1) return alert('Нельзя удалить единственный профиль');
       if (confirm(`Удалить профиль "${save.name}"?`)) {
@@ -1414,6 +1420,7 @@
   </script>
 </body>
 </html>
+
 
 
 

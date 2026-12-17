@@ -1,0 +1,9 @@
+﻿{
+  "name": "Маршрут Про — Симулятор Такси",
+  "short_name": "Маршрут Про",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#111622",
+  "theme_color": "#FCE000"
+}

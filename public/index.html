@@ -385,7 +385,30 @@
     }
     let save = db.list[db.current] || Object.values(db.list)[0];
     if (!save.fleet) save.fleet = { solaris: 0, k5: 0, merc: 0 };
-    function persist() { db.list[db.current] = save; localStorage.setItem('ypro_profiles_v4', JSON.stringify(db)); }
+    function syncLeaderToServer() {
+      if (!save || !save.name) return;
+      const fl = save.fleet ? ((save.fleet.solaris || 0) + (save.fleet.k5 || 0) + (save.fleet.merc || 0)) : 0;
+      const ord = (save.history || []).length;
+      const sc = Math.round((save.money || 0) + ord * 250 + fl * 500);
+      fetch('/api/leaders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: db.current + '_' + save.name,
+          name: save.name,
+          money: save.money,
+          rating: save.rating,
+          orders: ord,
+          fleetCount: fl,
+          score: sc
+        })
+      }).catch(() => {});
+    }
+    function persist() {
+      db.list[db.current] = save;
+      localStorage.setItem('ypro_profiles_v4', JSON.stringify(db));
+      syncLeaderToServer();
+    }
 
     const CARS_DB = {
       econom: { id: 'econom', name: 'Hyundai Solaris', tariff: 'Эконом', price: 0, maxSpeed: 4.3, body: '#FCE000', roof: '#ffffff', stripe: true, desc: 'Классическое жёлтое такси' },
@@ -896,15 +919,32 @@
     };
 
     let cleanStreak = 0;
-    function openLeaders() {
-      const arr = Object.values(db.list).sort((a, b) => calcCareerScore(b) - calcCareerScore(a));
-      document.getElementById('leaders-list').innerHTML = arr.map((p, idx) => {
-        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}.`));
-        const ord = (p.history || []).length;
-        const sc = calcCareerScore(p);
-        return `<div class="car-item"><div><b>${medal} ${p.name}</b><div style="font-size:12px;color:#64748b;">★ ${p.rating.toFixed(2)} • Заказов: ${ord} • Очки: ${sc}</div></div><b style="font-size:16px;">${p.money} ₽</b></div>`;
-      }).join('');
+    async function openLeaders() {
+      syncLeaderToServer();
+      const box = document.getElementById('leaders-list');
+      box.innerHTML = '<div style="text-align:center;padding:16px;color:#64748b;font-weight:700;">Загрузка мирового рейтинга...</div>';
       document.getElementById('leaders-modal').style.display = 'flex';
+
+      let arr = [];
+      try {
+        const res = await fetch('/api/leaders');
+        if (res.ok) arr = await res.json();
+      } catch (e) {}
+
+      if (!arr || arr.length === 0) {
+        arr = Object.values(db.list).map(p => ({
+          name: p.name,
+          money: p.money,
+          rating: p.rating,
+          orders: (p.history || []).length,
+          score: calcCareerScore(p)
+        })).sort((a, b) => b.score - a.score);
+      }
+
+      box.innerHTML = arr.map((p, idx) => {
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}.`));
+        return `<div class="car-item"><div><b>${medal} ${p.name}</b><div style="font-size:12px;color:#64748b;">★ ${Number(p.rating || 5).toFixed(2)} • Заказов: ${p.orders || 0} • Очки: ${p.score || 0}</div></div><b style="font-size:16px;">${p.money} ₽</b></div>`;
+      }).join('');
     }
     document.getElementById('leaders-menu-btn').onclick = openLeaders;
     document.getElementById('leaders-hud-btn').onclick = openLeaders;
@@ -1364,6 +1404,7 @@
   </script>
 </body>
 </html>
+
 
 
 

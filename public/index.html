@@ -704,7 +704,7 @@
         if (!gameStarted) { sCtx.beginPath(); sCtx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2); sCtx.fill(); }
       }
     }
-    if (!gameStarted) return;
+    if (!gameStarted) return; for (const p of pedestrians) p.pos = (p.pos + p.speed) % ((p.bw + p.bh) * 2);
 
     const ac = CARS_DB[save.active];
     const nitro = (keys['ShiftLeft'] || keys['ShiftRight']) && save.fuel > 5 && save.hp > 15;
@@ -889,6 +889,24 @@
       ctx.stroke();
     }
 
+        for (const p of pedestrians) {
+      let px = p.bx, py = p.by;
+      if (p.pos < p.bw) px += p.pos;
+      else if (p.pos < p.bw + p.bh) { px += p.bw; py += p.pos - p.bw; }
+      else if (p.pos < p.bw * 2 + p.bh) { px += p.bw - (p.pos - p.bw - p.bh); py += p.bh; }
+      else { py += p.bh - (p.pos - p.bw * 2 - p.bh); }
+      ctx.fillStyle = p.coat; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isEventActive ? p.hat : '#fde68a'; ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    if (target) {
+      const pulse = 24 + Math.sin(Date.now() / 180) * 6;
+      ctx.strokeStyle = state === 'PICKUP' ? '#FC3F1D' : '#28cd41'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(target.x, target.y, pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = state === 'PICKUP' ? 'rgba(252,63,29,0.22)' : 'rgba(40,205,65,0.22)';
+      ctx.beginPath(); ctx.arc(target.x, target.y, pulse, 0, Math.PI * 2); ctx.fill();
+    }
+
     for (const bot of bots) drawCarModel(bot.x, bot.y, bot.angle, bot.color, bot.color, false, isNight, bot.isPlow);
 
     for (const od of onlineDrivers) {
@@ -913,7 +931,20 @@
     mCtx.save();
     if (radarZoomed) { mCtx.translate(mw / 2, mh / 2); mCtx.rotate(-car.angle - Math.PI / 2); mCtx.scale(0.085, 0.085); mCtx.translate(-car.x, -car.y); }
     else mCtx.scale(mw / WORLD_SIZE, mh / WORLD_SIZE);
-    for (const b of blocks) { mCtx.fillStyle = b.kind === 'sea_water' ? '#0369a1' : '#334155'; mCtx.fillRect(b.x, b.y, b.w, b.h); }
+        for (const b of blocks) {
+      mCtx.fillStyle = b.kind === 'sea_water' ? '#0369a1' : (b.kind === 'stadium' ? '#16a34a' : (b.kind.includes('park') ? '#23533a' : (b.kind === 'cafe_quarter' ? '#7c4a2d' : (b.kind === 'city_mall' ? '#2563eb' : '#334155'))));
+      mCtx.fillRect(b.x, b.y, b.w, b.h);
+    }
+    if (nav.pts.length > 1) {
+      mCtx.strokeStyle = state === 'PICKUP' ? '#FC3F1D' : '#FCE000'; mCtx.lineWidth = radarZoomed ? 26 : 55;
+      mCtx.beginPath(); mCtx.moveTo(nav.pts[0].x, nav.pts[0].y);
+      for (let i = 1; i < nav.pts.length; i++) mCtx.lineTo(nav.pts[i].x, nav.pts[i].y);
+      mCtx.stroke();
+    }
+    if (target) {
+      mCtx.fillStyle = state === 'PICKUP' ? '#FC3F1D' : '#28cd41';
+      mCtx.beginPath(); mCtx.arc(target.x, target.y, radarZoomed ? 40 : 75, 0, Math.PI * 2); mCtx.fill();
+    }
     for (const od of onlineDrivers) { mCtx.fillStyle = '#28cd41'; mCtx.beginPath(); mCtx.arc(od.x, od.y, 65, 0, Math.PI * 2); mCtx.fill(); }
     mCtx.restore();
 
@@ -929,6 +960,7 @@
   </script>
 </body>
 </html>
+
 
 
 

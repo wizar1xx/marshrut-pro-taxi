@@ -184,226 +184,209 @@
   <div class="modal-bg" id="leaders-modal"><div class="modal"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><h3>🏆 Таблица Лидеров</h3><button onclick="document.getElementById('leaders-modal').style.display='none'" style="border:none;background:none;font-size:20px;cursor:pointer;">✕</button></div><div id="leaders-list"></div></div></div>
   <div class="modal-bg" id="settings-modal"><div class="modal"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><h3>⚙️ Настройки</h3><button onclick="document.getElementById('settings-modal').style.display='none'" style="border:none;background:none;font-size:20px;cursor:pointer;">✕</button></div><div class="setting-row"><span>❄️ Снегопад в ивенте</span><input type="checkbox" id="set-snow" checked /></div><div class="setting-row"><span>📱 Кнопки на экране</span><input type="checkbox" id="set-touch" /></div><div class="setting-row"><span>🔊 Звуки и радио</span><input type="checkbox" id="set-sound" checked /></div><div class="setting-row"><span>🚦 Штрафы</span><input type="checkbox" id="set-fines" checked /></div><div class="setting-row"><span>🕹️ Руль</span><input type="range" id="set-steer" min="20" max="48" value="32" /></div><button class="btn-go" onclick="document.getElementById('settings-modal').style.display='none'">Готово</button></div></div>
 
-<script>
-  const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
-  const mCanvas = document.getElementById('minimap'), mCtx = mCanvas.getContext('2d');
-  const sCanvas = document.getElementById('snow-overlay'), sCtx = sCanvas.getContext('2d');
 
-  let dpr = 1;
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = window.innerWidth, h = window.innerHeight;
-    canvas.style.width = sCanvas.style.width = w + 'px';
-    canvas.style.height = sCanvas.style.height = h + 'px';
-    canvas.width = sCanvas.width = Math.floor(w * dpr);
-    canvas.height = sCanvas.height = Math.floor(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const mSize = w <= 768 ? 96 : 150;
-    mCanvas.style.width = mSize + 'px'; mCanvas.style.height = mSize + 'px';
-    mCanvas.width = Math.floor(mSize * dpr); mCanvas.height = Math.floor(mSize * dpr);
-    mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  window.addEventListener('resize', resize); resize();
+  <script>
+    const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+    const mCanvas = document.getElementById('minimap'), mCtx = mCanvas.getContext('2d');
+    const sCanvas = document.getElementById('snow-overlay'), sCtx = sCanvas.getContext('2d');
 
-  const isMobileDevice = ('ontouchstart' in window) || window.innerWidth <= 820;
-  const cfg = JSON.parse(localStorage.getItem('ypro_cfg4') || `{"snow":true,"touch":${isMobileDevice},"sound":true,"fines":true,"steer":32}`);
-  function saveCfg() { localStorage.setItem('ypro_cfg4', JSON.stringify(cfg)); }
+    let dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth, h = window.innerHeight;
+      canvas.style.width = sCanvas.style.width = w + 'px';
+      canvas.style.height = sCanvas.style.height = h + 'px';
+      canvas.width = sCanvas.width = Math.floor(w * dpr);
+      canvas.height = sCanvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const mSize = w <= 768 ? 96 : 150;
+      mCanvas.style.width = mSize + 'px'; mCanvas.style.height = mSize + 'px';
+      mCanvas.width = Math.floor(mSize * dpr); mCanvas.height = Math.floor(mSize * dpr);
+      mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize); resize();
 
-  document.getElementById('set-snow').checked = cfg.snow;
-  document.getElementById('set-touch').checked = cfg.touch;
-  document.getElementById('set-sound').checked = cfg.sound;
-  document.getElementById('set-fines').checked = cfg.fines;
-  document.getElementById('set-steer').value = cfg.steer;
-  document.getElementById('touch-controls').style.display = cfg.touch ? 'flex' : 'none';
+    const isMobile = ('ontouchstart' in window) || window.innerWidth <= 820;
+    const cfg = JSON.parse(localStorage.getItem('ypro_cfg4') || `{"snow":true,"touch":${isMobile},"sound":true,"fines":true,"steer":32}`);
+    function saveCfg() { localStorage.setItem('ypro_cfg4', JSON.stringify(cfg)); }
 
-  document.getElementById('set-snow').onchange = e => { cfg.snow = e.target.checked; saveCfg(); };
-  document.getElementById('set-touch').onchange = e => { cfg.touch = e.target.checked; document.getElementById('touch-controls').style.display = cfg.touch ? 'flex' : 'none'; saveCfg(); };
-  document.getElementById('set-sound').onchange = e => { cfg.sound = e.target.checked; saveCfg(); };
-  document.getElementById('set-fines').onchange = e => { cfg.fines = e.target.checked; saveCfg(); };
-  document.getElementById('set-steer').oninput = e => { cfg.steer = +e.target.value; saveCfg(); };
-  document.getElementById('settings-btn').onclick = () => document.getElementById('settings-modal').style.display = 'flex';
+    document.getElementById('set-snow').checked = cfg.snow;
+    document.getElementById('set-touch').checked = cfg.touch;
+    document.getElementById('set-sound').checked = cfg.sound;
+    document.getElementById('set-fines').checked = cfg.fines;
+    document.getElementById('set-steer').value = cfg.steer;
+    document.getElementById('touch-controls').style.display = cfg.touch ? 'flex' : 'none';
 
-  const defaultProfile = (name) => ({
-    name, money: 400, rating: 5.0, fuel: 100, hp: 100, dirt: 0, quest: 0,
-    owned: ['econom'], active: 'econom', fleet: { solaris: 0, k5: 0, merc: 0 },
-    tune: { speed: false, eco: false, armor: false }, awards: [], history: []
-  });
+    document.getElementById('set-snow').onchange = e => { cfg.snow = e.target.checked; saveCfg(); };
+    document.getElementById('set-touch').onchange = e => { cfg.touch = e.target.checked; document.getElementById('touch-controls').style.display = cfg.touch ? 'flex' : 'none'; saveCfg(); };
+    document.getElementById('set-sound').onchange = e => { cfg.sound = e.target.checked; saveCfg(); };
+    document.getElementById('set-fines').onchange = e => { cfg.fines = e.target.checked; saveCfg(); };
+    document.getElementById('set-steer').oninput = e => { cfg.steer = +e.target.value; saveCfg(); };
+    document.getElementById('settings-btn').onclick = () => document.getElementById('settings-modal').style.display = 'flex';
 
-  let db = JSON.parse(localStorage.getItem('ypro_profiles_v4') || 'null');
-  if (!db || !db.list || Object.keys(db.list).length === 0) {
-    const randNum = Math.floor(1000 + Math.random() * 9000);
-    const firstId = 'drv_' + Date.now() + '_' + randNum;
-    db = { deviceId: firstId, current: firstId, list: { [firstId]: defaultProfile('Водитель #' + randNum) } };
-  }
-  if (!db.deviceId) db.deviceId = 'dev_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
-  let save = db.list[db.current] || Object.values(db.list)[0];
-  if (!save.fleet) save.fleet = { solaris: 0, k5: 0, merc: 0 };
-  if (!save.tune) save.tune = { speed: false, eco: false, armor: false };
+    const defaultProfile = (name) => ({
+      name, money: 400, rating: 5.0, fuel: 100, hp: 100, dirt: 0, quest: 0,
+      owned: ['econom'], active: 'econom', fleet: { solaris: 0, k5: 0, merc: 0 },
+      tune: { speed: false, eco: false, armor: false }, awards: [], history: []
+    });
 
-  function calcCareerScore(p) {
-    const fl = p.fleet ? ((p.fleet.solaris || 0) + (p.fleet.k5 || 0) + (p.fleet.merc || 0)) : 0;
-    return Math.round((p.money || 0) + (p.history || []).length * 250 + fl * 500);
-  }
-  function getDriverLeague(p) {
-    const sc = calcCareerScore(p);
-    if (sc >= 30000) return { title: '👑 Легенда', color: '#eab308', bonus: 1.2 };
-    if (sc >= 15000) return { title: '💎 Платина', color: '#38bdf8', bonus: 1.12 };
-    if (sc >= 6000)  return { title: '🥇 Золото', color: '#facc15', bonus: 1.07 };
-    if (sc >= 2000)  return { title: '🥈 Серебро', color: '#cbd5e1', bonus: 1.03 };
-    return { title: '🥉 Бронза', color: '#d97706', bonus: 1.0 };
-  }
-
-  function syncLeaderToServer() {
-    if (!db || !db.list) return;
-    const profiles = Object.values(db.list);
-    if (!profiles.length) return;
-    let best = profiles[0];
-    for (const p of profiles) if (calcCareerScore(p) > calcCareerScore(best)) best = p;
-    const fl = best.fleet ? ((best.fleet.solaris || 0) + (best.fleet.k5 || 0) + (best.fleet.merc || 0)) : 0;
-    fetch('/api/leaders', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId: db.deviceId, name: best.name, money: best.money, rating: best.rating, orders: (best.history || []).length, fleetCount: fl, score: calcCareerScore(best) })
-    }).catch(() => {});
-  }
-  function persist() { db.list[db.current] = save; localStorage.setItem('ypro_profiles_v4', JSON.stringify(db)); syncLeaderToServer(); }
-
-  const CARS_DB = {
-    econom: { id: 'econom', name: 'Hyundai Solaris', tariff: 'Эконом', price: 0, maxSpeed: 4.3, body: '#FCE000', roof: '#ffffff', stripe: true, desc: 'Классическое жёлтое такси' },
-    comfort: { id: 'comfort', name: 'Kia K5', tariff: 'Комфорт', price: 1200, maxSpeed: 5.3, body: '#f5f5f7', roof: '#1c1c1e', stripe: true, desc: 'Панорамная крыша, +40% к цене' },
-    business: { id: 'business', name: 'Mercedes E-Class', tariff: 'Бизнес', price: 3500, maxSpeed: 6.4, body: '#18181b', roof: '#18181b', stripe: false, desc: 'Чёрный седан, ×2 к цене' },
-    elite: { id: 'elite', name: 'Porsche Taycan', tariff: 'Элитный', price: 7500, maxSpeed: 7.4, body: '#0284c7', roof: '#0f172a', stripe: false, desc: 'Электроспорткар с неоном, ×2.5 к цене' }
-  };
-  const FLEET_DB = [
-    { id: 'solaris', name: 'Solaris на линию', cost: 800, income: 45 },
-    { id: 'k5', name: 'Kia K5 Комфорт', cost: 2000, income: 120 },
-    { id: 'merc', name: 'Mercedes Бизнес', cost: 4500, income: 300 }
-  ];
-
-  function refreshProfileMenu() {
-    const sel = document.getElementById('profile-select');
-    sel.innerHTML = Object.entries(db.list).map(([id, p]) => `<option value="${id}" ${id === db.current ? 'selected' : ''}>👤 ${p.name} — ${p.money} ₽</option>`).join('');
-    save = db.list[db.current];
+    let db = JSON.parse(localStorage.getItem('ypro_profiles_v4') || 'null');
+    if (!db || !db.list || Object.keys(db.list).length === 0) {
+      const r = Math.floor(1000 + Math.random() * 9000), id = 'drv_' + Date.now() + '_' + r;
+      db = { deviceId: id, current: id, list: { [id]: defaultProfile('Водитель #' + r) } };
+    }
+    if (!db.deviceId) db.deviceId = 'dev_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
+    let save = db.list[db.current] || Object.values(db.list)[0];
     if (!save.fleet) save.fleet = { solaris: 0, k5: 0, merc: 0 };
     if (!save.tune) save.tune = { speed: false, eco: false, armor: false };
-    document.getElementById('menu-money').innerText = `${save.money} ₽`;
-    document.getElementById('menu-rating').innerText = `★ ${save.rating.toFixed(2)}`;
-    document.getElementById('menu-orders').innerText = (save.history || []).length;
-    document.getElementById('menu-fleet').innerText = `${(save.fleet.solaris||0)+(save.fleet.k5||0)+(save.fleet.merc||0)} авто`;
-  }
-  refreshProfileMenu();
 
-  async function isNickAvailable(candidate) {
-    const clean = candidate.trim().slice(0, 16);
-    if (Object.entries(db.list).some(([k, p]) => k !== db.current && p.name.trim().toLowerCase() === clean.toLowerCase())) return false;
-    try {
-      const res = await fetch('/api/check-name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId: db.deviceId, name: clean }) });
-      if (res.ok) return !!(await res.json()).available;
-    } catch (e) {}
-    return true;
-  }
+    function calcCareerScore(p) {
+      const fl = p.fleet ? ((p.fleet.solaris || 0) + (p.fleet.k5 || 0) + (p.fleet.merc || 0)) : 0;
+      return Math.round((p.money || 0) + (p.history || []).length * 250 + fl * 500);
+    }
+    function getDriverLeague(p) {
+      const sc = calcCareerScore(p);
+      if (sc >= 30000) return { title: '👑 Легенда', color: '#eab308', bonus: 1.2 };
+      if (sc >= 15000) return { title: '💎 Платина', color: '#38bdf8', bonus: 1.12 };
+      if (sc >= 6000) return { title: '🥇 Золото', color: '#facc15', bonus: 1.07 };
+      if (sc >= 2000) return { title: '🥈 Серебро', color: '#cbd5e1', bonus: 1.03 };
+      return { title: '🥉 Бронза', color: '#d97706', bonus: 1.0 };
+    }
+    function syncLeaderToServer() {
+      const list = Object.values(db.list); if (!list.length) return;
+      let best = list[0]; for (const p of list) if (calcCareerScore(p) > calcCareerScore(best)) best = p;
+      const fl = best.fleet ? ((best.fleet.solaris || 0) + (best.fleet.k5 || 0) + (best.fleet.merc || 0)) : 0;
+      fetch('/api/leaders', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: db.deviceId, name: best.name, money: best.money, rating: best.rating, orders: (best.history || []).length, fleetCount: fl, score: calcCareerScore(best) })
+      }).catch(() => {});
+    }
+    function persist() { db.list[db.current] = save; localStorage.setItem('ypro_profiles_v4', JSON.stringify(db)); syncLeaderToServer(); }
+     const CARS_DB = {
+      econom: { id: 'econom', name: 'Hyundai Solaris', tariff: 'Эконом', price: 0, maxSpeed: 4.3, body: '#FCE000', roof: '#ffffff', stripe: true, desc: 'Классическое такси' },
+      comfort: { id: 'comfort', name: 'Kia K5', tariff: 'Комфорт', price: 1200, maxSpeed: 5.3, body: '#f5f5f7', roof: '#1c1c1e', stripe: true, desc: 'Панорамная крыша, +40%' },
+      business: { id: 'business', name: 'Mercedes E-Class', tariff: 'Бизнес', price: 3500, maxSpeed: 6.4, body: '#18181b', roof: '#18181b', stripe: false, desc: 'Бизнес-класс, ×2' },
+      elite: { id: 'elite', name: 'Porsche Taycan', tariff: 'Элитный', price: 7500, maxSpeed: 7.4, body: '#0284c7', roof: '#0f172a', stripe: false, desc: 'Электрокар с неоном, ×2.5' }
+    };
+    const FLEET_DB = [
+      { id: 'solaris', name: 'Solaris на линию', cost: 800, income: 45 },
+      { id: 'k5', name: 'Kia K5 Комфорт', cost: 2000, income: 120 },
+      { id: 'merc', name: 'Mercedes Бизнес', cost: 4500, income: 300 }
+    ];
 
-  document.getElementById('profile-select').onchange = e => { db.current = e.target.value; persist(); refreshProfileMenu(); };
-  document.getElementById('toggle-new-btn').onclick = () => { const r = document.getElementById('new-profile-row'); r.style.display = r.style.display === 'none' ? 'flex' : 'none'; };
-  document.getElementById('create-profile-btn').onclick = async () => {
-    const inp = document.getElementById('new-profile-name'), name = inp.value.trim();
-    if (!name) return;
-    if (!(await isNickAvailable(name))) return alert('Ник уже занят!');
-    const id = 'p_' + Date.now(); db.list[id] = defaultProfile(name.slice(0, 16)); db.current = id; persist(); refreshProfileMenu();
-    inp.value = ''; document.getElementById('new-profile-row').style.display = 'none';
-  };
-  document.getElementById('rename-profile-btn').onclick = async () => {
-    const newName = prompt('Введите новое уникальное имя:', save.name);
-    if (!newName || !newName.trim() || newName.trim().toLowerCase() === save.name.trim().toLowerCase()) return;
-    if (!(await isNickAvailable(newName))) return alert('Ник уже занят!');
-    save.name = newName.trim().slice(0, 16); persist(); refreshProfileMenu();
-  };
-  document.getElementById('del-profile-btn').onclick = () => {
-    if (Object.keys(db.list).length <= 1) return alert('Нельзя удалить единственный профиль');
-    if (confirm(`Удалить профиль "${save.name}"?`)) { delete db.list[db.current]; db.current = Object.keys(db.list)[0]; persist(); refreshProfileMenu(); }
-  };
+    function refreshProfileMenu() {
+      const sel = document.getElementById('profile-select');
+      sel.innerHTML = Object.entries(db.list).map(([id, p]) => `<option value="${id}" ${id === db.current ? 'selected' : ''}>👤 ${p.name} — ${p.money} ₽</option>`).join('');
+      save = db.list[db.current];
+      if (!save.fleet) save.fleet = { solaris: 0, k5: 0, merc: 0 };
+      if (!save.tune) save.tune = { speed: false, eco: false, armor: false };
+      document.getElementById('menu-money').innerText = `${save.money} ₽`;
+      document.getElementById('menu-rating').innerText = `★ ${save.rating.toFixed(2)}`;
+      document.getElementById('menu-orders').innerText = (save.history || []).length;
+      document.getElementById('menu-fleet').innerText = `${(save.fleet.solaris || 0) + (save.fleet.k5 || 0) + (save.fleet.merc || 0)} авто`;
+    }
+    refreshProfileMenu();
 
-  let sharedAudioCtx = null;
-  function getAudioCtx() {
-    try {
-      if (!sharedAudioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) sharedAudioCtx = new AC(); }
-      if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
-    } catch (e) {}
-    return sharedAudioCtx;
-  }
-  function playTone(freq, dur, type = 'sine', vol = 0.08) {
-    if (!cfg.sound || !freq) return;
-    const ac = getAudioCtx();
-    if (ac && ac.state === 'running') {
+    async function isNickAvailable(cand) {
+      const clean = cand.trim().slice(0, 16);
+      if (Object.entries(db.list).some(([k, p]) => k !== db.current && p.name.trim().toLowerCase() === clean.toLowerCase())) return false;
+      try { const r = await fetch('/api/check-name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId: db.deviceId, name: clean }) }); if (r.ok) return !!(await r.json()).available; } catch (e) {}
+      return true;
+    }
+    document.getElementById('profile-select').onchange = e => { db.current = e.target.value; persist(); refreshProfileMenu(); };
+    document.getElementById('toggle-new-btn').onclick = () => { const r = document.getElementById('new-profile-row'); r.style.display = r.style.display === 'none' ? 'flex' : 'none'; };
+    document.getElementById('create-profile-btn').onclick = async () => {
+      const inp = document.getElementById('new-profile-name'), name = inp.value.trim(); if (!name) return;
+      const clean = name.slice(0, 16); if (!(await isNickAvailable(clean))) return alert('Ник уже занят!');
+      const id = 'p_' + Date.now(); db.list[id] = defaultProfile(clean); db.current = id; persist(); refreshProfileMenu();
+      inp.value = ''; document.getElementById('new-profile-row').style.display = 'none';
+    };
+    document.getElementById('rename-profile-btn').onclick = async () => {
+      const n = prompt('Введите уникальное имя:', save.name); if (!n || !n.trim()) return;
+      const clean = n.trim().slice(0, 16); if (clean.toLowerCase() === save.name.trim().toLowerCase()) return;
+      if (!(await isNickAvailable(clean))) return alert('Ник уже занят!');
+      save.name = clean; persist(); refreshProfileMenu();
+    };
+    document.getElementById('del-profile-btn').onclick = () => {
+      if (Object.keys(db.list).length <= 1) return alert('Нельзя удалить единственный профиль');
+      if (confirm('Удалить профиль?')) { delete db.list[db.current]; db.current = Object.keys(db.list)[0]; persist(); refreshProfileMenu(); }
+    };
+
+    let sharedAudioCtx = null;
+    function playTone(freq, dur, type = 'sine', vol = 0.08) {
+      if (!cfg.sound || !freq) return;
       try {
-        const osc = ac.createOscillator(), g = ac.createGain();
-        osc.type = type; osc.frequency.setValueAtTime(freq, ac.currentTime);
-        g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0008, ac.currentTime + dur);
-        osc.connect(g); g.connect(ac.destination); osc.start(ac.currentTime); osc.stop(ac.currentTime + dur);
+        if (!sharedAudioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) sharedAudioCtx = new AC(); }
+        if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
+        if (sharedAudioCtx) {
+          const osc = sharedAudioCtx.createOscillator(), g = sharedAudioCtx.createGain();
+          osc.type = type; osc.frequency.setValueAtTime(freq, sharedAudioCtx.currentTime);
+          g.gain.setValueAtTime(vol, sharedAudioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.0008, sharedAudioCtx.currentTime + dur);
+          osc.connect(g); g.connect(sharedAudioCtx.destination); osc.start(); osc.stop(sharedAudioCtx.currentTime + dur);
+        }
       } catch (e) {}
     }
-  }
-  function playSfx(kind) {
-    if (!cfg.sound) return;
-    if (kind === 'coin') { playTone(987, 0.09, 'sine', 0.11); setTimeout(() => playTone(1318, 0.22, 'sine', 0.11), 85); }
-    else if (kind === 'door') { playTone(140, 0.08, 'triangle', 0.12); setTimeout(() => playTone(95, 0.11, 'sawtooth', 0.1), 70); }
-    else if (kind === 'brake') playTone(420, 0.12, 'sawtooth', 0.03);
-    else if (kind === 'nitro') playTone(260, 0.14, 'triangle', 0.04);
-    else if (kind === 'fine') { playTone(580, 0.14, 'square', 0.08); setTimeout(() => playTone(420, 0.18, 'square', 0.08), 140); }
-  }
-
-  let radioOn = false, radioStation = 0, radioInterval = null, noteStep = 0;
-  const STATIONS = {
-    synth: { name: '🌆 Synthwave', type: 'sawtooth', vol: 0.04, notes: [220, 261, 329, 392, 329, 261, 196, 246, 293, 392, 293, 246] },
-    lofi: { name: '🎷 Chill Lo-Fi', type: 'sine', vol: 0.06, notes: [329, 392, 493, 0, 440, 392, 329, 0, 293, 349, 440, 0] },
-    winter: { name: '❄️ Зимний Хит', type: 'triangle', vol: 0.05, notes: [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659] }
-  };
-  document.getElementById('radio-btn').onclick = () => {
-    getAudioCtx();
-    const order = isEventActive ? ['winter', 'synth', 'off'] : ['synth', 'lofi', 'off'];
-    const mode = order[radioStation % order.length]; radioStation++;
-    clearInterval(radioInterval); const btn = document.getElementById('radio-btn');
-    if (mode === 'off') { radioOn = false; btn.innerText = '📻 Радио'; btn.classList.remove('radio-on'); showToast('Радио выключено'); }
-    else {
-      radioOn = true; const st = STATIONS[mode]; btn.innerText = `🔊 ${st.name}`; btn.classList.add('radio-on'); showToast(`Включено: ${st.name}`);
-      noteStep = 0; radioInterval = setInterval(() => { const f = st.notes[noteStep % st.notes.length]; noteStep++; if (f > 0) playTone(f, 0.23, st.type, st.vol); }, 260);
+    function playSfx(k) {
+      if (!cfg.sound) return;
+      if (k === 'coin') { playTone(987, 0.09, 'sine', 0.11); setTimeout(() => playTone(1318, 0.22, 'sine', 0.11), 85); }
+      else if (k === 'door') { playTone(145, 0.08, 'triangle', 0.12); setTimeout(() => playTone(92, 0.11, 'sawtooth', 0.1), 70); }
+      else if (k === 'brake') playTone(440, 0.11, 'sawtooth', 0.03);
+      else if (k === 'nitro') playTone(290, 0.14, 'triangle', 0.045);
+      else if (k === 'fine') { playTone(620, 0.14, 'square', 0.08); setTimeout(() => playTone(420, 0.18, 'square', 0.08), 140); }
+      else if (k === 'crash') { playTone(110, 0.18, 'sawtooth', 0.14); setTimeout(() => playTone(75, 0.22, 'square', 0.12), 60); }
+      else if (k === 'service') { playTone(523, 0.1, 'sine', 0.09); setTimeout(() => playTone(659, 0.1, 'sine', 0.09), 90); setTimeout(() => playTone(784, 0.16, 'sine', 0.09), 180); }
+      else if (k === 'nav') { playTone(740, 0.08, 'sine', 0.07); setTimeout(() => playTone(880, 0.12, 'sine', 0.07), 85); }
     }
-  };
+     let radioOn = false, radioStation = 0, radioInterval = null, noteStep = 0;
+    const STATIONS = {
+      synth: { name: '🌆 Synthwave', type: 'sawtooth', vol: 0.04, notes: [220, 261, 329, 392, 329, 261, 196, 246, 293, 392, 293, 246] },
+      lofi:  { name: '🎷 Lo-Fi', type: 'sine', vol: 0.06, notes: [329, 392, 493, 0, 440, 392, 329, 0, 293, 349, 440, 0] },
+      winter:{ name: '❄️ Зимний Хит', type: 'triangle', vol: 0.05, notes: [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659] }
+    };
+    document.getElementById('radio-btn').onclick = () => {
+      const ord = isEventActive ? ['winter', 'synth', 'off'] : ['synth', 'lofi', 'off'];
+      const mode = ord[radioStation % ord.length]; radioStation++; clearInterval(radioInterval);
+      const btn = document.getElementById('radio-btn');
+      if (mode === 'off') { radioOn = false; btn.innerText = '📻 Радио'; btn.classList.remove('radio-on'); showToast('Радио выключено'); }
+      else {
+        radioOn = true; const st = STATIONS[mode]; btn.innerText = '🔊 ' + st.name; btn.classList.add('radio-on');
+        noteStep = 0; radioInterval = setInterval(() => { const f = st.notes[noteStep % st.notes.length]; noteStep++; if (f > 0) playTone(f, 0.22, st.type, st.vol); }, 250);
+      }
+    };
 
-  let isNight = false, gameStarted = false, currentCity = 'taganrog', radarZoomed = true, isEventActive = true, cruiseOn = false, sfxTick = 0, cleanStreak = 0;
-  document.getElementById('event-toggle').onchange = e => { isEventActive = e.target.checked; document.getElementById('quest-pill').style.display = isEventActive ? 'flex' : 'none'; };
-  document.getElementById('minimap-box').onclick = () => { radarZoomed = !radarZoomed; document.getElementById('map-mode-label').innerText = radarZoomed ? 'РАДАР ×1' : 'ВЕСЬ ГОРОД'; };
-  function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.style.opacity = 1; clearTimeout(t._tid); t._tid = setTimeout(() => t.style.opacity = 0, 2600); }
+    let isNight = false, gameStarted = false, currentCity = 'taganrog', radarZoomed = true, isEventActive = true, cruiseOn = false, cleanStreak = 0, sfxTick = 0;
+    document.getElementById('event-toggle').onchange = e => { isEventActive = e.target.checked; document.getElementById('quest-pill').style.display = isEventActive ? 'flex' : 'none'; };
+    document.getElementById('minimap-box').onclick = () => { radarZoomed = !radarZoomed; document.getElementById('map-mode-label').innerText = radarZoomed ? 'РАДАР ×1' : 'ВЕСЬ ГОРОД'; };
+    function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.style.opacity = 1; clearTimeout(t._tid); t._tid = setTimeout(() => t.style.opacity = 0, 2500); }
 
-  const snowflakes = Array.from({ length: 85 }, () => ({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight, r: 1.5 + Math.random() * 2.5, vy: 0.7 + Math.random() * 1.3, vx: -0.4 + Math.random() * 0.8 }));
-  const BLOCK = 300, ROAD = 92, GRID = 18, WORLD_SIZE = GRID * BLOCK;
-  const blocks = [], trees = [], services = [], trafficLights = [], pedestrians = [], yachts = [];
-  const roofColors = ['#9c4a3b', '#52657a', '#a67b56', '#4a5568', '#7c4d5b', '#6b5b4b'];
-  const blockedEdges = new Set();
-  function blockRoadBetween(gx1, gy1, gx2, gy2) { blockedEdges.add(`${gx1},${gy1}-${gx2},${gy2}`); blockedEdges.add(`${gx2},${gy2}-${gx1},${gy1}`); }
-  function isRoadBlocked(gx1, gy1, gx2, gy2) { return blockedEdges.has(`${gx1},${gy1}-${gx2},${gy2}`); }
-  function blockMegaZone(gx0, gy0, gx1, gy1) {
-    for (let x = gx0; x <= gx1; x++) for (let y = gy0; y <= gy1; y++) {
-      if (x > gx0 && x < gx1) { blockRoadBetween(x, y - 1, x, y); blockRoadBetween(x, y, x, y + 1); }
-      if (y > gy0 && y < gy1) { blockRoadBetween(x - 1, y, x, y); blockRoadBetween(x, y, x + 1, y); }
+    const snowflakes = Array.from({ length: 80 }, () => ({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight, r: 1.5 + Math.random() * 2.5, vy: 0.7 + Math.random() * 1.3, vx: -0.4 + Math.random() * 0.8 }));
+    const BLOCK = 300, ROAD = 92, GRID = 18, WORLD_SIZE = GRID * BLOCK;
+    const blocks = [], trees = [], services = [], trafficLights = [], pedestrians = [], yachts = [];
+    const roofColors = ['#9c4a3b', '#52657a', '#a67b56', '#4a5568', '#7c4d5b'];
+    const blockedEdges = new Set();
+    function blockRoad(x1, y1, x2, y2) { blockedEdges.add(`${x1},${y1}-${x2},${y2}`); blockedEdges.add(`${x2},${y2}-${x1},${y1}`); }
+    function isRoadBlocked(x1, y1, x2, y2) { return blockedEdges.has(`${x1},${y1}-${x2},${y2}`); }
+    function blockZone(x0, y0, x1, y1) {
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        if (x > x0 && x < x1) { blockRoad(x, y - 1, x, y); blockRoad(x, y, x, y + 1); }
+        if (y > y0 && y < y1) { blockRoad(x - 1, y, x, y); blockRoad(x, y, x + 1, y); }
+      }
     }
-  }
-  blockMegaZone(1, 1, 3, 3); blockMegaZone(3, 5, 5, 7); blockMegaZone(1, 10, 3, 12);
-  blockMegaZone(8, 7, 10, 9); blockMegaZone(13, 2, 16, 4); blockMegaZone(14, 12, 16, 14);
+    blockZone(1, 1, 3, 3); blockZone(3, 5, 5, 7); blockZone(1, 10, 3, 12); blockZone(8, 7, 10, 9); blockZone(13, 2, 16, 4); blockZone(14, 12, 16, 14);
 
-  function isInsideMegaZone(gx, gy) {
-    if (gx >= 1 && gx <= 2 && gy >= 1 && gy <= 2) return !(gx === 1 && gy === 1);
-    if (gx >= 3 && gx <= 4 && gy >= 5 && gy <= 6) return !(gx === 3 && gy === 5);
-    if (gx >= 1 && gx <= 2 && gy >= 10 && gy <= 11) return !(gx === 1 && gy === 10);
-    if (gx >= 8 && gx <= 9 && gy >= 7 && gy <= 8) return !(gx === 8 && gy === 7);
-    if (gx >= 13 && gx <= 15 && gy >= 2 && gy <= 3) return !(gx === 13 && gy === 2);
-    if (gx >= 14 && gx <= 15 && gy >= 12 && gy <= 13) return !(gx === 14 && gy === 12);
-    return false;
-  }
+    function insideMega(gx, gy) {
+      if (gx >= 1 && gx <= 2 && gy >= 1 && gy <= 2) return !(gx === 1 && gy === 1);
+      if (gx >= 3 && gx <= 4 && gy >= 5 && gy <= 6) return !(gx === 3 && gy === 5);
+      if (gx >= 1 && gx <= 2 && gy >= 10 && gy <= 11) return !(gx === 1 && gy === 10);
+      if (gx >= 8 && gx <= 9 && gy >= 7 && gy <= 8) return !(gx === 8 && gy === 7);
+      if (gx >= 13 && gx <= 15 && gy >= 2 && gy <= 3) return !(gx === 13 && gy === 2);
+      if (gx >= 14 && gx <= 15 && gy >= 12 && gy <= 13) return !(gx === 14 && gy === 12);
+      return false;
+    }
 
-  for (let gx = 0; gx < GRID - 1; gx++) {
-    for (let gy = 0; gy < GRID - 1; gy++) {
-      if (isInsideMegaZone(gx, gy)) continue;
+    for (let gx = 0; gx < GRID - 1; gx++) for (let gy = 0; gy < GRID - 1; gy++) {
+      if (insideMega(gx, gy)) continue;
       let bx = gx * BLOCK + ROAD / 2 + 14, by = gy * BLOCK + ROAD / 2 + 14, bw = BLOCK - ROAD - 28, bh = BLOCK - ROAD - 28, kind = 'historic';
       if (gx === 1 && gy === 1) { kind = 'stadium'; bw = BLOCK * 2 - ROAD - 28; bh = BLOCK * 2 - ROAD - 28; }
       else if (gx === 3 && gy === 5) { kind = 'mega_park'; bw = BLOCK * 2 - ROAD - 28; bh = BLOCK * 2 - ROAD - 28; }
@@ -416,683 +399,303 @@
       else if (gx >= 7 && gx <= 11 && gy >= 6 && gy <= 11) kind = 'skyscraper';
       else if ((gx + gy) % 5 === 0) kind = 'park';
       else if ((gx * 3 + gy) % 6 === 0) kind = 'cafe_quarter';
-      blocks.push({ x: bx, y: by, w: bw, h: bh, kind, roof: roofColors[(gx * 2 + gy) % roofColors.length] });
-      if (kind === 'park' || kind === 'mega_park') {
-        for (let t = 0; t < (kind === 'mega_park' ? 20 : 6); t++) trees.push({ x: bx + 28 + Math.random() * (bw - 56), y: by + 28 + Math.random() * (bh - 56), r: 14, festive: t % 4 === 0 });
-      }
-      if ((gx + gy) % 2 === 0 && !['sea_water', 'airport', 'stadium', 'cargo_port'].includes(kind)) {
-        pedestrians.push({ bx: bx - 5, by: by - 5, bw: bw + 10, bh: bh + 10, pos: Math.random() * 800, speed: 0.45, coat: ['#1e3a8a', '#991b1b', '#065f46', '#581c87'][(gx + gy) % 4], hat: ['#FC3F1D', '#FCE000', '#38bdf8'][gx % 3] });
-      }
+      blocks.push({ x: bx, y: by, w: bw, h: bh, kind, roof: roofColors[(gx + gy) % roofColors.length] });
+      if (kind === 'park' || kind === 'mega_park') for (let t = 0; t < (kind === 'mega_park' ? 20 : 6); t++) trees.push({ x: bx + 28 + Math.random() * (bw - 56), y: by + 28 + Math.random() * (bh - 56), r: 14, festive: t % 4 === 0 });
+      if ((gx + gy) % 2 === 0 && !['sea_water', 'airport', 'stadium', 'cargo_port'].includes(kind)) pedestrians.push({ bx: bx - 5, by: by - 5, bw: bw + 10, bh: bh + 10, pos: Math.random() * 600, speed: 0.45, coat: '#1e3a8a', hat: '#FC3F1D' });
     }
-  }
 
-  function isOpenIntersection(gx, gy) {
-    if (gx <= 0 || gx >= GRID || gy <= 0 || gy >= 15) return false;
-    return !isRoadBlocked(gx - 1, gy, gx, gy) && !isRoadBlocked(gx, gy, gx + 1, gy) && !isRoadBlocked(gx, gy - 1, gx, gy) && !isRoadBlocked(gx, gy, gx, gy + 1);
-  }
-  for (let gx = 1; gx < GRID; gx++) for (let gy = 1; gy < 15; gy++) if (isOpenIntersection(gx, gy) && (gx + gy) % 2 === 0) trafficLights.push({ x: gx * BLOCK, y: gy * BLOCK, phase: (gx * 3 + gy * 5) % 14, fineCooldown: 0 });
-  setInterval(() => { for (const tl of trafficLights) { tl.phase = (tl.phase + 1) % 14; if (tl.fineCooldown > 0) tl.fineCooldown--; } }, 1000);
+    function isOpenInt(gx, gy) { return gx > 0 && gx < GRID && gy > 0 && gy < 15 && !isBlocked(gx - 1, gy, gx, gy) && !isBlocked(gx, gy, gx + 1, gy) && !isBlocked(gx, gy - 1, gx, gy) && !isBlocked(gx, gy, gx, gy + 1); }
+    for (let gx = 1; gx < GRID; gx++) for (let gy = 1; gy < 15; gy++) if (isOpenInt(gx, gy) && (gx + gy) % 2 === 0) trafficLights.push({ x: gx * BLOCK, y: gy * BLOCK, phase: (gx * 3 + gy * 5) % 14, fineCooldown: 0 });
+    setInterval(() => { for (const tl of trafficLights) { tl.phase = (tl.phase + 1) % 14; if (tl.fineCooldown > 0) tl.fineCooldown--; } }, 1000);
 
-  [[4, 2], [6, 3], [11, 5], [16, 8], [4, 12], [12, 13]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'fuel', label: '⛽ АЗС (150 ₽)' }));
-  [[5, 4], [10, 4], [7, 10], [13, 11], [4, 14]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'repair', label: '🔧 СТО Ремонт (200 ₽)' }));
-  [[6, 5], [11, 11], [4, 9]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'wash', label: '🚿 Автомойка (100 ₽)' }));
-  const speedCameras = [[4, 4], [6, 7], [11, 6], [13, 10], [7, 13]].map(([gx, gy]) => ({ x: gx * BLOCK + 130, y: gy * BLOCK, cooldown: 0 }));
+    [[4, 2], [6, 3], [11, 5], [16, 8], [4, 12], [12, 13]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'fuel', label: '⛽ АЗС (150 ₽)' }));
+    [[5, 4], [10, 4], [7, 10], [13, 11], [4, 14]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'repair', label: '🔧 СТО (200 ₽)' }));
+    [[6, 5], [11, 11], [4, 9]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'wash', label: '🚿 Мойка (100 ₽)' }));
+    const speedCameras = [[4, 4], [6, 7], [11, 6], [13, 10], [7, 13]].map(([gx, gy]) => ({ x: gx * BLOCK + 130, y: gy * BLOCK, cooldown: 0 }));
 
-  const HOT_SPOTS = [{ x: 14.5 * BLOCK, y: 3.5 * BLOCK, name: 'Аэропорт' }, { x: 9 * BLOCK, y: 8 * BLOCK, name: 'Сити-Плаза' }, { x: 2 * BLOCK, y: 2 * BLOCK, name: 'Стадион' }, { x: 8 * BLOCK, y: 14.5 * BLOCK, name: 'Набережная' }];
-  let activeHotZone = HOT_SPOTS[0];
-  setInterval(() => { activeHotZone = HOT_SPOTS[Math.floor(Math.random() * HOT_SPOTS.length)]; if (gameStarted) showToast('🔥 Горячий спрос ×1.8: ' + activeHotZone.name); }, 45000);
-
+    const HOT_SPOTS = [{ x: 14.5 * BLOCK, y: 3.5 * BLOCK, name: 'Аэропорт' }, { x: 9 * BLOCK, y: 8 * BLOCK, name: 'Сити-Плаза' }, { x: 2 * BLOCK, y: 2 * BLOCK, name: 'Стадион' }, { x: 8 * BLOCK, y: 14.5 * BLOCK, name: 'Набережная' }];
+    let activeHotZone = HOT_SPOTS[0];
+    setInterval(() => { activeHotZone = HOT_SPOTS[Math.floor(Math.random() * HOT_SPOTS.length)]; if (gameStarted) showToast('🔥 Горячий спрос ×1.8: ' + activeHotZone.name); }, 45000);
+     function renderChatList(msgs) {
+      const box = document.getElementById('chat-box'); if (!box) return;
+      box.innerHTML = (!msgs || !msgs.length) ? '<div style="color:#94a3b8;text-align:center;margin-top:55px;">Эфир пуст</div>' : msgs.map(m => `<div style="margin-bottom:5px;padding:6px 9px;background:#fff;border-radius:10px;"><b>${m.name}</b> <span style="font-size:10px;color:#94a3b8;">${m.time}</span><div>${m.text}</div></div>`).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+    let socket = null, onlineDrivers = [];
+    function connectWS() {
+      socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+      socket.onmessage = ev => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'state') {
+            const all = msg.players || [];
+            document.getElementById('online-pill').innerText = '🟢 ' + Math.max(1, all.length) + ' в сети';
+            const others = all.filter(p => p.deviceId !== db.deviceId), next = [];
+            for (const d of others) {
+              const ex = onlineDrivers.find(o => o.deviceId === d.deviceId);
+              if (ex) { ex.targetX = d.x; ex.targetY = d.y; ex.angle = d.angle; ex.name = d.name; ex.carId = d.carId; next.push(ex); }
+              else { d.targetX = d.x; d.targetY = d.y; next.push(d); }
+            }
+            onlineDrivers = next;
+          } else if (msg.type === 'chat_history') renderChatList(msg.messages);
+          else if (msg.type === 'chat_new') {
+            renderChatList(msg.messages);
+            if (document.getElementById('chat-modal').style.display !== 'flex' && msg.message && msg.message.name !== save.name) showToast('💬 ' + msg.message.name + ': ' + msg.message.text);
+          }
+        } catch (e) {}
+      };
+      socket.onclose = () => setTimeout(connectWS, 2000);
+    }
+    connectWS();
+    setInterval(() => { if (gameStarted && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'pos', deviceId: db.deviceId, name: save.name, x: Math.round(car.x), y: Math.round(car.y), angle: +car.angle.toFixed(2), carId: save.active })); }, 65);
+    window.sendChatMsg = t => { const inp = document.getElementById('chat-input'), txt = t || inp.value.trim(); if (!txt) return; if (!t) inp.value = ''; if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'chat', name: save.name, text: txt })); };
+    document.getElementById('chat-send-btn').onclick = () => sendChatMsg();
+    document.getElementById('chat-input').onkeydown = e => { if (e.key === 'Enter') sendChatMsg(); };
+    document.getElementById('chat-btn').onclick = () => document.getElementById('chat-modal').style.display = 'flex';
 
     function drawCarModel(x, y, angle, bodyColor, roofColor, hasTaxiSign, headlightsOn, isPlow = false, isBraking = false) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
-
-    // Конус фар в ночную смену
-    if (headlightsOn) {
-      const grad = ctx.createRadialGradient(22, 0, 5, 130, 0, 110);
-      grad.addColorStop(0, 'rgba(255, 250, 210, 0.6)');
-      grad.addColorStop(1, 'rgba(255, 250, 210, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.moveTo(20, -10); ctx.lineTo(150, -60); ctx.lineTo(150, 60); ctx.lineTo(20, 10); ctx.fill();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+      if (headlightsOn) {
+        const grad = ctx.createRadialGradient(22, 0, 5, 130, 0, 110);
+        grad.addColorStop(0, 'rgba(255, 250, 210, 0.6)'); grad.addColorStop(1, 'rgba(255, 250, 210, 0)');
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(20, -10); ctx.lineTo(150, -60); ctx.lineTo(150, 60); ctx.lineTo(20, 10); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.roundRect(-23, -11, 48, 26, 8); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      [[-16, -13.5], [11, -13.5], [-16, 10.5], [11, 10.5]].forEach(([wx, wy]) => ctx.fillRect(wx, wy, 9, 3));
+      ctx.fillStyle = bodyColor; ctx.fillRect(6, -14, 3, 3); ctx.fillRect(6, 11, 3, 3);
+      ctx.fillStyle = bodyColor; ctx.beginPath(); ctx.roundRect(-23, -11.5, 46, 23, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(-16, -9.5, 29, 19, 5); ctx.fill();
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.25)';
+      ctx.beginPath(); ctx.moveTo(6, -7.5); ctx.lineTo(11, -6.5); ctx.lineTo(11, 6.5); ctx.lineTo(6, 7.5); ctx.fill();
+      ctx.fillStyle = roofColor; ctx.beginPath(); ctx.roundRect(-10, -8, 15, 16, 3.5); ctx.fill();
+      if (isPlow && isEventActive) {
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.roundRect(22, -16, 6, 32, 2); ctx.fill();
+        ctx.fillStyle = Math.floor(Date.now() / 220) % 2 === 0 ? '#fb923c' : '#7c2d12';
+        ctx.beginPath(); ctx.arc(-2, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+      } else if (hasTaxiSign) {
+        ctx.fillStyle = '#FCE000'; ctx.fillRect(-4, -4.5, 4.5, 9);
+      }
+      ctx.fillStyle = '#fef9c3'; ctx.fillRect(21, -9.5, 2.5, 4.5); ctx.fillRect(21, 5, 2.5, 4.5);
+      ctx.fillStyle = isBraking ? '#ff1e1e' : '#b91c1c';
+      ctx.fillRect(-23.5, -9.5, 2.5, 4.5); ctx.fillRect(-23.5, 5, 2.5, 4.5);
+      ctx.restore();
     }
 
-    // Мягкая тень под кузовом
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    ctx.beginPath(); ctx.roundRect(-23, -11, 48, 26, 8); ctx.fill();
+    const car = { x: BLOCK * 4, y: BLOCK * 4, angle: 0, speed: 0, steer: 0 };
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'KeyC' && gameStarted) { cruiseOn = !cruiseOn; document.getElementById('cruise-lbl').innerText = cruiseOn ? 'КРУИЗ 80' : 'КМ/Ч'; showToast(cruiseOn ? 'Круиз 80 км/ч' : 'Круиз выкл'); }
+      if (e.code === 'KeyH' && gameStarted) { playTone(440, 0.2, 'sawtooth', 0.08); showToast('📣 Би-бип!'); }
+    });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+    document.getElementById('speedo-btn').onclick = () => { cruiseOn = !cruiseOn; document.getElementById('cruise-lbl').innerText = cruiseOn ? 'КРУИЗ 80' : 'КМ/Ч'; };
 
-    // Колёса и боковые зеркала
-    ctx.fillStyle = '#0f172a';
-    [[-16, -13.5], [11, -13.5], [-16, 10.5], [11, 10.5]].forEach(([wx, wy]) => ctx.fillRect(wx, wy, 9, 3));
-    ctx.fillStyle = bodyColor;
-    ctx.fillRect(6, -14, 3, 3); ctx.fillRect(6, 11, 3, 3);
-
-    // Основной кузов с контуром
-    ctx.fillStyle = bodyColor;
-    ctx.beginPath(); ctx.roundRect(-23, -11.5, 46, 23, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.stroke();
-
-    // Решётка радиатора и линии капота
-    ctx.fillStyle = '#1e293b'; ctx.fillRect(21, -7, 2, 14);
-    ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(10, -9); ctx.lineTo(20, -7); ctx.moveTo(10, 9); ctx.lineTo(20, 7); ctx.stroke();
-
-    // Панорамное остекление (лобовое и заднее стекло с бликом)
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.roundRect(-16, -9.5, 29, 19, 5); ctx.fill();
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.25)';
-    ctx.beginPath(); ctx.moveTo(6, -7.5); ctx.lineTo(11, -6.5); ctx.lineTo(11, 6.5); ctx.lineTo(6, 7.5); ctx.fill();
-
-    // Крыша автомобиля
-    ctx.fillStyle = roofColor;
-    ctx.beginPath(); ctx.roundRect(-10, -8, 15, 16, 3.5); ctx.fill();
-
-    // Спецэлементы: отвал снегоуборщика с мигалкой или шашечки такси
-    if (isPlow && isEventActive) {
-      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.roundRect(22, -16, 6, 32, 2); ctx.fill();
-      const blink = Math.floor(Date.now() / 220) % 2 === 0;
-      ctx.fillStyle = blink ? '#fb923c' : '#7c2d12';
-      ctx.beginPath(); ctx.arc(-2, 0, 3.5, 0, Math.PI * 2); ctx.fill();
-    } else if (hasTaxiSign) {
-      ctx.fillStyle = '#FCE000'; ctx.fillRect(-4, -4.5, 4.5, 9);
-      ctx.fillStyle = '#18181b'; ctx.fillRect(-2.5, -2.5, 1.5, 5);
+    function bindTouch(id, keyCode) {
+      const el = document.getElementById(id); if (!el) return;
+      el.addEventListener('touchstart', e => { e.preventDefault(); keys[keyCode] = true; el.classList.add('pressed'); });
+      el.addEventListener('touchend', e => { e.preventDefault(); keys[keyCode] = false; el.classList.remove('pressed'); });
+      el.addEventListener('mousedown', () => { keys[keyCode] = true; el.classList.add('pressed'); });
+      el.addEventListener('mouseup', () => { keys[keyCode] = false; el.classList.remove('pressed'); });
     }
+    bindTouch('btn-left', 'ArrowLeft'); bindTouch('btn-right', 'ArrowRight'); bindTouch('btn-up', 'ArrowUp'); bindTouch('btn-down', 'ArrowDown'); bindTouch('btn-nitro', 'ShiftLeft');
 
-    // Передние фары и задние стоп-сигналы
-    ctx.fillStyle = '#fef9c3'; ctx.fillRect(21, -9.5, 2.5, 4.5); ctx.fillRect(21, 5, 2.5, 4.5);
-    ctx.fillStyle = isBraking ? '#ff1e1e' : '#b91c1c';
-    ctx.fillRect(-23.5, -9.5, 2.5, 4.5); ctx.fillRect(-23.5, 5, 2.5, 4.5);
-    if (isBraking) {
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
-      ctx.beginPath(); ctx.arc(-24, -7, 6, 0, Math.PI * 2); ctx.arc(-24, 7, 6, 0, Math.PI * 2); ctx.fill();
+    const openHoriz = new Array(1, 4, 7, 10, 14), openVert = new Array(1, 5, 7, 11, 13);
+    const botPalette = ['#f8fafc', '#1e293b', '#dc2626', '#2563eb', '#94a3b8', '#f59e0b'];
+    const bots = Array.from({ length: 34 }, (_, i) => {
+      const horiz = i % 2 === 0, line = (horiz ? openHoriz[i % 5] : openVert[i % 5]) * BLOCK, isPlow = i % 8 === 0, isBus = !isPlow && (i % 5 === 0), maxPos = horiz ? WORLD_SIZE : 15 * BLOCK;
+      return { x: horiz ? Math.random() * maxPos : line + 18, y: horiz ? line + 18 : Math.random() * maxPos, horiz, maxPos, speed: isBus ? 1.05 : 1.35, angle: horiz ? 0 : Math.PI / 2, color: isBus ? '#0284c7' : (isPlow ? '#ea580c' : botPalette[i % 6]), isPlow, isBus };
+    });
+
+    let state = 'SEARCHING', pointA = null, pointB = null, currentOrder = null, timeLeft = 0, nearService = null, searchTimer = null, offerTimer = null, offerTimeLeft = 12;
+    function updateHUD() {
+      document.getElementById('money-pill').innerText = `${save.money} ₽`;
+      document.getElementById('rating-pill').innerText = `★ ${save.rating.toFixed(2)}`;
+      document.getElementById('quest-pill').innerText = `🏆 Ивент: ${save.quest || 0}/5`;
+      document.getElementById('league-pill').innerText = getDriverLeague(save).title;
+      document.getElementById('fuel-fill').style.width = `${Math.max(0, save.fuel)}%`;
+      document.getElementById('hp-fill').style.width = `${Math.max(0, save.hp)}%`;
     }
-    ctx.restore();
-  }
-
-  const car = { x: BLOCK * 4, y: BLOCK * 4, angle: 0, speed: 0, steer: 0 };
-  const keys = {};
-  window.addEventListener('keydown', e => {
-    keys[e.code] = true;
-    if (e.code === 'KeyC' && gameStarted) toggleCruise();
-    if (e.code === 'KeyH' && gameStarted) { playTone(440, 0.2, 'sawtooth', 0.08); showToast('📣 Би-бип!'); }
-  });
-  window.addEventListener('keyup', e => keys[e.code] = false);
-
-  function bindTouchBtn(btnId, keyCode) {
-    const el = document.getElementById(btnId); if (!el) return;
-    const s = (e) => { e.preventDefault(); keys[keyCode] = true; el.classList.add('pressed'); };
-    const end = (e) => { e.preventDefault(); keys[keyCode] = false; el.classList.remove('pressed'); };
-    el.addEventListener('touchstart', s); el.addEventListener('touchend', end); el.addEventListener('mousedown', s); el.addEventListener('mouseup', end);
-  }
-  bindTouchBtn('btn-left', 'ArrowLeft'); bindTouchBtn('btn-right', 'ArrowRight');
-  bindTouchBtn('btn-up', 'ArrowUp'); bindTouchBtn('btn-down', 'ArrowDown'); bindTouchBtn('btn-nitro', 'ShiftLeft');
-
-  function toggleCruise() {
-    cruiseOn = !cruiseOn;
-    document.getElementById('cruise-lbl').innerText = cruiseOn ? 'КРУИЗ 80' : 'КМ/Ч';
-    document.getElementById('speedo-btn').style.borderColor = cruiseOn ? '#28cd41' : '#38bdf8';
-    showToast(cruiseOn ? '🚗 Круиз-контроль (80 км/ч)' : 'Круиз выключен');
-  }
-  document.getElementById('speedo-btn').onclick = toggleCruise;
-
-  const openHorizLines = new Array(1, 4, 7, 10, 14), openVertLines = new Array(1, 5, 7, 11, 13);
-  const bots = Array.from({ length: 30 }, (_, i) => {
-    const horiz = i % 2 === 0, line = (horiz ? openHorizLines[i % 5] : openVertLines[i % 5]) * BLOCK;
-    const isPlow = i % 8 === 0, isBus = !isPlow && (i % 4 === 0), maxPos = horiz ? WORLD_SIZE : 15 * BLOCK;
-    return { x: horiz ? Math.random() * maxPos : line + 18, y: horiz ? line + 18 : Math.random() * maxPos, horiz, maxPos, speed: isBus ? 1.05 : 1.3, angle: horiz ? 0 : Math.PI / 2, color: isBus ? '#0284c7' : (isPlow ? '#ea580c' : '#ffffff'), isPlow, isBus };
-  });
-
-  let socket = null, onlineDrivers = new Array();
-  function renderChatList(msgs) {
-    const box = document.getElementById('chat-box'); if (!box) return;
-    box.innerHTML = (!msgs || !msgs.length) ? '<div style="color:#94a3b8;text-align:center;margin-top:60px;">Эфир пуст</div>'
-      : msgs.map(m => `<div style="margin-bottom:6px;padding:6px 10px;background:#fff;border-radius:10px;border:1px solid #e2e8f0;"><b>${m.name}</b> <span style="font-size:10px;color:#94a3b8;">${m.time}</span><div>${m.text}</div></div>`).join('');
-    box.scrollTop = box.scrollHeight;
-  }
-  function connectMultiplayer() {
-    const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-    socket = new WebSocket(proto + location.host);
-    socket.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data);
-        if (msg.type === 'state') {
-          const all = msg.players || new Array();
-          document.getElementById('online-pill').innerText = `🟢 ${Math.max(1, all.length)} в сети`;
-          const others = all.filter(p => p.deviceId !== db.deviceId), next = new Array();
-          for (const d of others) {
-            const ex = onlineDrivers.find(o => o.deviceId === d.deviceId);
-            if (ex) { ex.targetX = d.x; ex.targetY = d.y; ex.angle = d.angle; ex.name = d.name; ex.carId = d.carId; next.push(ex); }
-            else { d.targetX = d.x; d.targetY = d.y; next.push(d); }
-          }
-          onlineDrivers = next;
-        } else if (msg.type === 'chat_history') renderChatList(msg.messages);
-        else if (msg.type === 'chat_new') {
-          renderChatList(msg.messages);
-          if (document.getElementById('chat-modal').style.display !== 'flex' && msg.message.name !== save.name) showToast(`💬 ${msg.message.name}: ${msg.message.text}`);
+    function startSearching() {
+      state = 'SEARCHING'; pointA = pointB = currentOrder = null; clearTimeout(searchTimer); clearInterval(offerTimer);
+      document.getElementById('nav-banner').style.display = 'none'; document.getElementById('order-panel').style.display = 'none'; document.getElementById('searching-panel').style.display = 'block';
+      searchTimer = setTimeout(() => { if (gameStarted && state === 'SEARCHING') offerNewOrder(); }, 2500);
+    }
+    function randomRoadPoint() {
+      let gx = 4, gy = 4; while (true) { gx = Math.floor(Math.random() * 16) + 1; gy = Math.floor(Math.random() * 14) + 1; if (isOpenInt(gx, gy)) break; }
+      let label = `ул. Центральная, д. ${gx * 10 + gy}`;
+      if (gx >= 13 && gy <= 5) label = '✈️ Аэропорт'; else if (gx <= 3 && gy <= 4) label = '🏟️ Стадион «Арена»'; else if (gy === 15) label = '🌊 Южная Набережная';
+      return { x: gx * BLOCK, y: gy * BLOCK, name: label };
+    }
+    function offerNewOrder() {
+      const a = randomRoadPoint(); let b = randomRoadPoint(); while (Math.hypot(a.x - b.x, a.y - b.y) < 600) b = randomRoadPoint();
+      const dist = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+      currentOrder = { a, b, tariff: CARS_DB[save.active].tariff, km: (dist / 300).toFixed(1), price: Math.round(180 + dist * 0.35), time: Math.round(dist / 30) + 30 };
+      state = 'OFFER'; offerTimeLeft = 12;
+      document.getElementById('searching-panel').style.display = 'none'; document.getElementById('order-panel').style.display = 'block';
+      document.getElementById('order-tariff').innerText = currentOrder.tariff; document.getElementById('order-dist').innerText = `~${currentOrder.km} км`;
+      document.getElementById('order-price').innerText = `+${currentOrder.price} ₽`; document.getElementById('txt-a').innerText = 'Откуда: ' + a.name; document.getElementById('txt-b').innerText = 'Куда: ' + b.name;
+      document.getElementById('action-btn').innerText = 'Принять (12 с)'; document.getElementById('action-btn').disabled = false; document.getElementById('skip-btn').style.display = 'block';
+      offerTimer = setInterval(() => { offerTimeLeft -= 0.2; document.getElementById('offer-bar-fill').style.width = `${Math.max(0, (offerTimeLeft / 12) * 100)}%`; document.getElementById('action-btn').innerText = `Принять (${Math.ceil(offerTimeLeft)} с)`; if (offerTimeLeft <= 0) { clearInterval(offerTimer); startSearching(); } }, 200);
+    }
+    function findPath(target) {
+      if (!target) return { pts: [], totalDist: 0 };
+      const sx = Math.max(1, Math.min(17, Math.round(car.x / BLOCK))), sy = Math.max(1, Math.min(14, Math.round(car.y / BLOCK)));
+      const ex = Math.round(target.x / BLOCK), ey = Math.round(target.y / BLOCK);
+      const distMap = {}, prev = {}, vis = new Set(), q = [{ gx: sx, gy: sy, d: 0 }]; distMap[`${sx},${sy}`] = 0;
+      while (q.length) {
+        q.sort((a, b) => a.d - b.d); const cur = q.shift(), k = `${cur.gx},${cur.gy}`;
+        if (vis.has(k)) continue; vis.add(k); if (cur.gx === ex && cur.gy === ey) break;
+        for (const nb of [{ gx: cur.gx + 1, gy: cur.gy }, { gx: cur.gx - 1, gy: cur.gy }, { gx: cur.gx, gy: cur.gy + 1 }, { gx: cur.gx, gy: cur.gy - 1 }]) {
+          if (nb.gx < 1 || nb.gx >= GRID || nb.gy < 1 || nb.gy > 15 || isBlocked(cur.gx, cur.gy, nb.gx, nb.gy)) continue;
+          const nk = `${nb.gx},${nb.gy}`, nd = cur.d + BLOCK;
+          if (distMap[nk] === undefined || nd < distMap[nk]) { distMap[nk] = nd; prev[nk] = k; q.push({ gx: nb.gx, gy: nb.gy, d: nd }); }
         }
-      } catch (e) {}
-    };
-    socket.onclose = () => setTimeout(connectMultiplayer, 2000);
-  }
-  connectMultiplayer();
-  setInterval(() => { if (gameStarted && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'pos', deviceId: db.deviceId, name: save.name, x: Math.round(car.x), y: Math.round(car.y), angle: +car.angle.toFixed(2), carId: save.active, league: getDriverLeague(save).title })); }, 65);
-  window.sendChatMsg = (custom) => { const inp = document.getElementById('chat-input'), txt = custom || inp.value.trim(); if (!txt) return; if (!custom) inp.value = ''; if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'chat', name: save.name, text: txt })); };
-  document.getElementById('chat-send-btn').onclick = () => sendChatMsg();
-  document.getElementById('chat-input').onkeydown = e => { if (e.key === 'Enter') sendChatMsg(); };
-  document.getElementById('chat-btn').onclick = () => document.getElementById('chat-modal').style.display = 'flex';
-  document.getElementById('online-pill').onclick = () => {
-    let html = `<div class="car-item" style="border-color:#28cd41;"><div><b>👤 ${save.name} (Вы)</b></div><b style="color:#16a34a;">На линии</b></div>`;
-    for (const od of onlineDrivers) html += `<div class="car-item"><div><b>🚖 ${od.name}</b></div><b>${Math.round(Math.hypot(od.x - car.x, od.y - car.y))} м</b></div>`;
-    document.getElementById('online-list').innerHTML = html;
-    document.getElementById('online-modal').style.display = 'flex';
-  };
-
-  let state = 'SEARCHING', pointA = null, pointB = null, currentOrder = null, timeLeft = 0, nearService = null, searchTimer = null, offerTimer = null, offerTimeLeft = 12, dashOffset = 0;
-  function updateHUD() {
-    document.getElementById('money-pill').innerText = `${save.money} ₽`;
-    document.getElementById('rating-pill').innerText = `★ ${save.rating.toFixed(2)}`;
-    document.getElementById('quest-pill').innerText = `🏆 Ивент: ${save.quest || 0}/5`;
-    document.getElementById('league-pill').innerText = getDriverLeague(save).title;
-    document.getElementById('fuel-fill').style.width = `${Math.max(0, save.fuel)}%`;
-    document.getElementById('hp-fill').style.width = `${Math.max(0, save.hp)}%`;
-  }
-  function startSearching() {
-    state = 'SEARCHING'; pointA = pointB = currentOrder = null; clearTimeout(searchTimer); clearInterval(offerTimer);
-    document.getElementById('nav-banner').style.display = 'none'; document.getElementById('order-panel').style.display = 'none'; document.getElementById('searching-panel').style.display = 'block';
-    searchTimer = setTimeout(() => { if (gameStarted && state === 'SEARCHING') offerNewOrder(); }, 3000);
-  }
-  function randomRoadPoint() {
-    const streets = ['ул. Петровская', 'ул. Чехова', 'пр. Ленина', 'наб. Пушкинская', 'ул. Октябрьская', 'ул. Тверская'];
-    let gx = 4, gy = 4;
-    while (true) { gx = Math.floor(Math.random() * (GRID - 1)) + 1; gy = Math.floor(Math.random() * 14) + 1; if (isOpenIntersection(gx, gy)) break; }
-    let label = `${streets[(gx + gy) % streets.length]}, д. ${gy * 10 + 2}`;
-    if (gx >= 13 && gy <= 5) label = '✈️ Терминал Аэропорта';
-    else if (gx <= 3 && gy <= 4) label = '🏟️ Стадион «Арена»';
-    else if (gx >= 8 && gx <= 10 && gy >= 6 && gy <= 10) label = '🏙️ Сити-Плаза';
-    return { x: gx * BLOCK, y: gy * BLOCK, name: label };
-  }
-  function offerNewOrder() {
-    const a = randomRoadPoint(); let b = randomRoadPoint();
-    while (Math.hypot(a.x - b.x, a.y - b.y) < 600) b = randomRoadPoint();
-    const dist = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-    const avail = ['econom'];
-    if (save.owned.includes('comfort')) avail.push('comfort');
-    if (save.owned.includes('business')) avail.push('business');
-    if (save.owned.includes('elite')) avail.push('elite');
-    const tKey = avail[Math.floor(Math.random() * avail.length)];
-    const mult = tKey === 'elite' ? 0.72 : (tKey === 'business' ? 0.55 : (tKey === 'comfort' ? 0.36 : 0.24));
-    const inHot = Math.hypot(a.x - activeHotZone.x, a.y - activeHotZone.y) < 520;
-    const surge = +((isNight ? 1.5 : 1.2) * (inHot ? 1.5 : 1.0) * getDriverLeague(save).bonus).toFixed(2);
-    const wish = [{ id: 'fast', text: '⚡ Успей с запасом 12+ сек (+150 ₽)', tip: 150 }, { id: 'safe', text: '💎 Без единого ДТП (+120 ₽)', tip: 120 }][Math.floor(Math.random() * 2)];
-    currentOrder = { a, b, wish, crashed: false, tariff: CARS_DB[tKey].tariff, km: (dist / 300).toFixed(1), price: Math.round((150 + dist * mult) * surge), time: Math.round(dist / 32) + 30 };
-    state = 'OFFER'; offerTimeLeft = 12;
-    document.getElementById('searching-panel').style.display = 'none'; document.getElementById('order-panel').style.display = 'block';
-    document.getElementById('order-tariff').innerText = currentOrder.tariff; document.getElementById('order-dist').innerText = `~${currentOrder.km} км`;
-    const sTag = document.getElementById('surge-tag'); sTag.style.display = 'inline-block'; sTag.innerText = (inHot ? '🔥 КЭФ ×' : 'Тариф ×') + surge;
-    document.getElementById('order-price').innerText = `+${currentOrder.price} ₽`;
-    document.getElementById('txt-a').innerText = `Откуда: ${a.name}`; document.getElementById('txt-b').innerText = `Куда: ${b.name}`;
-    document.getElementById('wish-row').innerText = `💬 ${wish.text}`;
-    document.getElementById('action-btn').innerText = 'Принять заказ (12 с)'; document.getElementById('action-btn').disabled = false;
-    document.getElementById('skip-btn').style.display = 'block';
-    offerTimer = setInterval(() => {
-      offerTimeLeft -= 0.2;
-      document.getElementById('offer-bar-fill').style.width = `${Math.max(0, (offerTimeLeft / 12) * 100)}%`;
-      document.getElementById('action-btn').innerText = `Принять заказ (${Math.ceil(offerTimeLeft)} с)`;
-      if (offerTimeLeft <= 0) { clearInterval(offerTimer); startSearching(); }
-    }, 200);
-  }
-  function findShortestRoadPath(target) {
-    if (!target) return { pts: [], totalDist: 0 };
-    const sGx = Math.max(1, Math.min(GRID - 1, Math.round(car.x / BLOCK))), sGy = Math.max(1, Math.min(14, Math.round(car.y / BLOCK)));
-    const eGx = Math.round(target.x / BLOCK), eGy = Math.round(target.y / BLOCK);
-    const distMap = {}, prev = {}, visited = new Set(), queue = [{ gx: sGx, gy: sGy, d: 0 }];
-    distMap[`${sGx},${sGy}`] = 0; prev[`${sGx},${sGy}`] = null;
-    while (queue.length > 0) {
-      queue.sort((a, b) => a.d - b.d);
-      const cur = queue.shift(), key = `${cur.gx},${cur.gy}`;
-      if (visited.has(key)) continue; visited.add(key);
-      if (cur.gx === eGx && cur.gy === eGy) break;
-      for (const nb of [{ gx: cur.gx + 1, gy: cur.gy }, { gx: cur.gx - 1, gy: cur.gy }, { gx: cur.gx, gy: cur.gy + 1 }, { gx: cur.gx, gy: cur.gy - 1 }]) {
-        if (nb.gx < 1 || nb.gx >= GRID || nb.gy < 1 || nb.gy > 15 || isRoadBlocked(cur.gx, cur.gy, nb.gx, nb.gy)) continue;
-        const nKey = `${nb.gx},${nb.gy}`, nd = cur.d + BLOCK;
-        if (distMap[nKey] === undefined || nd < distMap[nKey]) { distMap[nKey] = nd; prev[nKey] = key; queue.push({ gx: nb.gx, gy: nb.gy, d: nd }); }
       }
-    }
-    const nodes = []; let currKey = `${eGx},${eGy}`;
-    while (currKey) { const [gx, gy] = currKey.split(',').map(Number); nodes.unshift({ x: gx * BLOCK, y: gy * BLOCK }); currKey = prev[currKey]; }
-    const pts = [{ x: car.x, y: car.y }, ...nodes];
-    let totalDist = 0;
-    for (let i = 1; i < pts.length; i++) totalDist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    return { pts, totalDist };
-  }
-  document.getElementById('start-game-btn').onclick = () => {
-    isNight = document.getElementById('shift-mode').value === 'night';
-    currentCity = document.getElementById('city-select').value;
-    persist();
-    document.getElementById('driver-badge').innerHTML = `<span class="dot-y"></span> ${save.name}`;
-    document.getElementById('start-screen').style.display = 'none';
-    gameStarted = true; window.focus(); updateHUD(); startSearching();
-  };
-  document.getElementById('menu-btn').onclick = () => { gameStarted = false; clearTimeout(searchTimer); clearInterval(offerTimer); refreshProfileMenu(); document.getElementById('start-screen').style.display = 'flex'; };
-
-  window.buyCar = (id) => {
-    const c = CARS_DB[id];
-    if (save.owned.includes(id)) { save.active = id; persist(); document.getElementById('garage-btn').click(); }
-    else if (save.money >= c.price) { save.money -= c.price; save.owned.push(id); save.active = id; persist(); updateHUD(); document.getElementById('garage-btn').click(); }
-    else showToast('Недостаточно денег');
-  };
-  window.buyTune = (type, cost) => {
-    if (save.tune[type]) return;
-    if (save.money < cost) return showToast('Недостаточно денег');
-    save.money -= cost; save.tune[type] = true; persist(); updateHUD(); document.getElementById('garage-btn').click();
-  };
-  document.getElementById('garage-btn').onclick = () => {
-    const cars = Object.values(CARS_DB).map(c => {
-      const owned = save.owned.includes(c.id), active = save.active === c.id;
-      return `<div class="car-item ${active ? 'selected' : ''}"><div><b>${c.name} (${c.tariff})</b><div style="font-size:12px;color:#666;">${c.desc}</div></div><button class="btn-buy ${owned ? 'owned' : ''}" onclick="buyCar('${c.id}')">${active ? 'Выбрана' : (owned ? 'Сесть' : c.price + ' ₽')}</button></div>`;
-    }).join('');
-    const tune = `<h4 style="margin:12px 0 8px;">⚡ Тюнинг</h4><div class="car-item"><div><b>🚀 Чип-тюнинг (+18% скорость)</b></div><button class="btn-buy ${save.tune.speed ? 'owned' : ''}" onclick="buyTune('speed', 900)">${save.tune.speed ? 'Установлено' : '900 ₽'}</button></div>`;
-    document.getElementById('cars-list').innerHTML = cars + tune;
-    document.getElementById('garage-modal').style.display = 'flex';
-  };
-
-  window.buyFleet = (id) => {
-    const item = FLEET_DB.find(x => x.id === id);
-    if (save.money >= item.cost) { save.money -= item.cost; save.fleet[id] = (save.fleet[id] || 0) + 1; persist(); updateHUD(); document.getElementById('fleet-btn').click(); }
-    else showToast('Недостаточно средств');
-  };
-  document.getElementById('fleet-btn').onclick = () => {
-    document.getElementById('fleet-list').innerHTML = FLEET_DB.map(f => `<div class="car-item"><div><b>${f.name} (${save.fleet[f.id] || 0} шт.)</b><div style="font-size:12px;color:#28cd41;">+${f.income} ₽ / 15 сек</div></div><button class="btn-buy" onclick="buyFleet('${f.id}')">${f.cost} ₽</button></div>`).join('');
-    document.getElementById('fleet-modal').style.display = 'flex';
-  };
-
-  async function openLeaders() {
-    syncLeaderToServer();
-    document.getElementById('leaders-list').innerHTML = '<div style="text-align:center;padding:16px;">Загрузка...</div>';
-    document.getElementById('leaders-modal').style.display = 'flex';
-    let arr = [];
-    try { const res = await fetch('/api/leaders'); if (res.ok) arr = await res.json(); } catch (e) {}
-    if (!arr.length) arr = [{ name: save.name, money: save.money, rating: save.rating, orders: (save.history || []).length, score: calcCareerScore(save) }];
-    document.getElementById('leaders-list').innerHTML = arr.map((p, idx) => `<div class="car-item"><div><b>${idx + 1}. ${p.name}</b><div style="font-size:12px;color:#64748b;">★ ${Number(p.rating || 5).toFixed(2)} • Очки: ${p.score || 0}</div></div><b>${p.money} ₽</b></div>`).join('');
-  }
-  document.getElementById('leaders-menu-btn').onclick = openLeaders;
-  document.getElementById('leaders-hud-btn').onclick = openLeaders;
-  document.getElementById('awards-btn').onclick = () => { document.getElementById('awards-list').innerHTML = `<div class="car-item"><div><b>🏅 Карьера таксиста</b><div style="font-size:12px;">Выполнено заказов: ${(save.history || []).length}</div></div></div>`; document.getElementById('awards-modal').style.display = 'flex'; };
-
-  document.getElementById('service-banner').onclick = () => {
-    if (!nearService) return;
-    if (nearService.type === 'fuel' && save.money >= 150) { save.money -= 150; save.fuel = 100; }
-    else if (nearService.type === 'repair' && save.money >= 200) { save.money -= 200; save.hp = 100; }
-    else if (nearService.type === 'wash' && save.money >= 100) { save.money -= 100; save.dirt = 0; }
-    playSfx('service'); showToast('✅ Обслуживание выполнено!'); persist(); updateHUD();
-  };
-  document.getElementById('sos-banner').onclick = () => { if (save.money >= 250) { save.money -= 250; save.fuel = 100; save.hp = 100; persist(); updateHUD(); } };
-  document.getElementById('action-btn').onclick = () => {
-    if (state === 'OFFER' && currentOrder) {
-      clearInterval(offerTimer); state = 'PICKUP'; pointA = currentOrder.a; pointB = currentOrder.b; timeLeft = currentOrder.time;
-      document.getElementById('nav-banner').style.display = 'flex'; document.getElementById('nav-target-txt').innerText = `Подача: ${pointA.name}`;
-      playSfx('nav'); document.getElementById('action-btn').innerText = 'Едьте к точке А'; document.getElementById('action-btn').disabled = true; document.getElementById('skip-btn').style.display = 'none';
-    }
-  };
-  document.getElementById('skip-btn').onclick = () => { clearInterval(offerTimer); startSearching(); };
-  setInterval(() => {
-    if (gameStarted && (state === 'PICKUP' || state === 'DROPOFF') && timeLeft > 0) {
-      timeLeft--; document.getElementById('timer-pill').innerText = `${timeLeft} с`;
-      if (timeLeft === 0) { save.rating = Math.max(1.0, +(save.rating - 0.2).toFixed(2)); persist(); updateHUD(); startSearching(); }
-    }
-  }, 1000);
-  function update() {
-    sCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-    if (cfg.snow && isEventActive) {
-      sCtx.fillStyle = 'rgba(255,255,255,0.8)';
-      for (const sf of snowflakes) {
-        sf.y += sf.vy; sf.x += sf.vx;
-        if (sf.y > window.innerHeight) { sf.y = -5; sf.x = Math.random() * window.innerWidth; }
-        if (!gameStarted) { sCtx.beginPath(); sCtx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2); sCtx.fill(); }
-      }
-    }
-    if (!gameStarted) return; for (const p of pedestrians) p.pos = (p.pos + p.speed) % ((p.bw + p.bh) * 2);
-
-    const ac = CARS_DB[save.active];
-    const nitro = (keys['ShiftLeft'] || keys['ShiftRight']) && save.fuel > 5 && save.hp > 15;
-    const topSpeed = (save.fuel <= 0 || save.hp <= 10) ? 1.5 : ac.maxSpeed * (nitro ? 1.25 : 1) * (save.tune.speed ? 1.18 : 1);
-
-    if (keys['KeyW'] || keys['ArrowUp']) { cruiseOn = false; car.speed += (topSpeed - car.speed) * 0.04; }
-    else if (cruiseOn) car.speed += (5.0 - car.speed) * 0.05;
-    else if (keys['KeyS'] || keys['ArrowDown']) { cruiseOn = false; car.speed += (-2.0 - car.speed) * 0.055; }
-    else car.speed *= 0.968;
-    sfxTick++; if (keys['Space']) { cruiseOn = false; car.speed *= 0.88; if (Math.abs(car.speed) > 1.8 && sfxTick % 10 === 0) playSfx('brake'); } if (nitro && sfxTick % 14 === 0) playSfx('nitro');
-
-    let steer = 0; const sens = cfg.steer / 1000;
-    if (keys['KeyA'] || keys['ArrowLeft']) steer = -sens;
-    if (keys['KeyD'] || keys['ArrowRight']) steer = sens;
-    car.steer += (steer - car.steer) * 0.14;
-
-    if (Math.abs(car.speed) > 0.12) {
-      car.angle += car.steer * (car.speed > 0 ? 1 : -1) * Math.min(1, Math.abs(car.speed) / 2.0);
-      save.fuel = Math.max(0, save.fuel - 0.007); updateHUD();
-    }
-    document.getElementById('speed-val').innerText = Math.round(Math.abs(car.speed) * 16);
-
-    const nx = car.x + Math.cos(car.angle) * car.speed, ny = car.y + Math.sin(car.angle) * car.speed;
-    let hit = false;
-    for (const b of blocks) if (nx > b.x - 14 && nx < b.x + b.w + 14 && ny > b.y - 14 && ny < b.y + b.h + 14) { hit = true; break; }
-    if (!hit && nx > 20 && nx < WORLD_SIZE - 20 && ny > 20 && ny < WORLD_SIZE - 20) { car.x = nx; car.y = ny; }
-    else { car.speed = -car.speed * 0.4; }
-
-    nearService = services.find(s => Math.hypot(car.x - s.x, car.y - s.y) < 58);
-    const sb = document.getElementById('service-banner');
-    if (nearService) { sb.style.display = 'block'; sb.innerText = `Нажмите сюда: ${nearService.label}`; } else sb.style.display = 'none';
-
-    for (const bot of bots) {
-      const bxNext = bot.horiz ? (bot.x + bot.speed) % bot.maxPos : bot.x;
-      const byNext = bot.horiz ? bot.y : (bot.y + bot.speed) % bot.maxPos;
-      let hitB = false;
-      for (const b of blocks) if (bxNext > b.x - 18 && bxNext < b.x + b.w + 18 && byNext > b.y - 18 && byNext < b.y + b.h + 18) { hitB = true; break; }
-      if (!hitB) { bot.x = bxNext; bot.y = byNext; }
+      const pts = []; let ck = `${ex},${ey}`; while (ck) { const [gx, gy] = ck.split(',').map(Number); pts.unshift({ x: gx * BLOCK, y: gy * BLOCK }); ck = prev[ck]; }
+      pts.unshift({ x: car.x, y: car.y });
+      let totalDist = 0; for (let i = 1; i < pts.length; i++) totalDist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      return { pts, totalDist };
     }
 
-    if (state === 'PICKUP' && Math.hypot(car.x - pointA.x, car.y - pointA.y) < 46) {
-      state = 'DROPOFF'; timeLeft += 20; document.getElementById('nav-target-txt').innerText = `В пути: ${pointB.name}`; playSfx('door');
-    } else if (state === 'DROPOFF' && Math.hypot(car.x - pointB.x, car.y - pointB.y) < 46) {
-      save.money += currentOrder.price; save.history.push(currentOrder); playSfx('coin');
-      if (isEventActive) save.quest = (save.quest || 0) + 1;
-      persist(); updateHUD(); startSearching();
-    }
-  }
+    document.getElementById('start-game-btn').onclick = () => { isNight = document.getElementById('shift-mode').value === 'night'; currentCity = document.getElementById('city-select').value; persist(); document.getElementById('driver-badge').innerHTML = `<span class="dot-y"></span> ${save.name}`; document.getElementById('start-screen').style.display = 'none'; gameStarted = true; window.focus(); updateHUD(); startSearching(); };
+    document.getElementById('menu-btn').onclick = () => { gameStarted = false; clearTimeout(searchTimer); clearInterval(offerTimer); refreshProfileMenu(); document.getElementById('start-screen').style.display = 'flex'; };
+    document.getElementById('action-btn').onclick = () => { if (state === 'OFFER' && currentOrder) { clearInterval(offerTimer); state = 'PICKUP'; pointA = currentOrder.a; pointB = currentOrder.b; timeLeft = currentOrder.time; playSfx('nav'); document.getElementById('nav-banner').style.display = 'flex'; document.getElementById('nav-target-txt').innerText = 'Подача: ' + pointA.name; document.getElementById('action-btn').disabled = true; document.getElementById('skip-btn').style.display = 'none'; } };
+    document.getElementById('skip-btn').onclick = () => { clearInterval(offerTimer); startSearching(); };
+    document.getElementById('garage-btn').onclick = () => { document.getElementById('cars-list').innerHTML = Object.values(CARS_DB).map(c => `<div class="car-item"><div><b>${c.name}</b><div style="font-size:12px;color:#666;">${c.desc}</div></div><button class="btn-buy" onclick="buyCar('${c.id}')">${save.active === c.id ? 'Выбрана' : (save.owned.includes(c.id) ? 'Сесть' : c.price + ' ₽')}</button></div>`).join(''); document.getElementById('garage-modal').style.display = 'flex'; };
+    window.buyCar = id => { const c = CARS_DB[id]; if (save.owned.includes(id)) { save.active = id; persist(); document.getElementById('garage-btn').click(); } else if (save.money >= c.price) { save.money -= c.price; save.owned.push(id); save.active = id; persist(); updateHUD(); document.getElementById('garage-btn').click(); } };
+    document.getElementById('fleet-btn').onclick = () => { document.getElementById('fleet-list').innerHTML = FLEET_DB.map(f => `<div class="car-item"><div><b>${f.name} (${save.fleet[f.id] || 0})</b></div><button class="btn-buy" onclick="buyFleet('${f.id}')">${f.cost} ₽</button></div>`).join(''); document.getElementById('fleet-modal').style.display = 'flex'; };
+    window.buyFleet = id => { const f = FLEET_DB.find(x => x.id === id); if (save.money >= f.cost) { save.money -= f.cost; save.fleet[id] = (save.fleet[id] || 0) + 1; persist(); updateHUD(); document.getElementById('fleet-btn').click(); } };
+    async function openLeaders() { document.getElementById('leaders-modal').style.display = 'flex'; const box = document.getElementById('leaders-list'); box.innerHTML = 'Загрузка...'; try { const r = await fetch('/api/leaders'); const arr = r.ok ? await r.json() : []; box.innerHTML = arr.map((p, i) => `<div class="car-item"><b>${i + 1}. ${p.name}</b><b>${p.money} ₽</b></div>`).join('') || 'Пусто'; } catch (e) {} }
+    document.getElementById('leaders-menu-btn').onclick = openLeaders; document.getElementById('leaders-hud-btn').onclick = openLeaders;
+    document.getElementById('online-pill').onclick = () => { let h = `<div class="car-item"><b>👤 ${save.name} (Вы)</b><span>На линии</span></div>`; for (const od of onlineDrivers) h += `<div class="car-item"><b>🚖 ${od.name}</b><span>${Math.round(Math.hypot(od.x - car.x, od.y - car.y))} м</span></div>`; document.getElementById('online-list').innerHTML = h; document.getElementById('online-modal').style.display = 'flex'; };
+    document.getElementById('awards-btn').onclick = () => { document.getElementById('awards-list').innerHTML = `<div class="car-item"><b>Выполнено заказов: ${(save.history || []).length}</b></div>`; document.getElementById('awards-modal').style.display = 'flex'; };
+    document.getElementById('service-banner').onclick = () => { if (!nearService) return; if (nearService.type === 'fuel' && save.money >= 150) { save.money -= 150; save.fuel = 100; } else if (nearService.type === 'repair' && save.money >= 200) { save.money -= 200; save.hp = 100; } else if (nearService.type === 'wash' && save.money >= 100) { save.money -= 100; save.dirt = 0; } playSfx('service'); persist(); updateHUD(); };
+    document.getElementById('sos-banner').onclick = () => { if (save.money >= 250) { save.money -= 250; save.fuel = 100; save.hp = 100; playSfx('service'); persist(); updateHUD(); } };
 
     function drawDetailedBlock(b) {
-    if (b.kind === 'sea_water') {
-      const seaGrad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
-      seaGrad.addColorStop(0, isEventActive ? '#1e3a8a' : '#0284c7');
-      seaGrad.addColorStop(1, isEventActive ? '#0f172a' : '#0369a1');
-      ctx.fillStyle = seaGrad;
-      ctx.fillRect(b.x - 60, b.y - 60, b.w + 120, b.h + 120);
-      ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2;
-      const wv = Math.sin(Date.now() / 650 + b.x * 0.01) * 14;
-      ctx.beginPath(); ctx.moveTo(b.x + 20 + wv, b.y + 42); ctx.quadraticCurveTo(b.x + 60 + wv, b.y + 36, b.x + 100 + wv, b.y + 42); ctx.stroke();
-      return;
+      if (b.kind === 'sea_water') {
+        ctx.fillStyle = isEventActive ? '#172554' : '#0284c7';
+        ctx.fillRect(b.x - 60, b.y - 60, b.w + 120, b.h + 120);
+        return;
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.roundRect(b.x - 8, b.y - 6, b.w + 20, b.h + 20, 18); ctx.fill();
+      ctx.fillStyle = isNight ? '#27303f' : '#94a3b8'; ctx.beginPath(); ctx.roundRect(b.x - 10, b.y - 10, b.w + 20, b.h + 20, 18); ctx.fill();
+      ctx.strokeStyle = isEventActive ? '#f8fafc' : '#cbd5e1'; ctx.lineWidth = 2.5; ctx.stroke();
+
+      if (b.kind === 'airport') {
+        ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(b.x + 22, b.y + 22, b.w - 44, 88);
+        ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.roundRect(b.x + 50, b.y + 168, b.w - 100, b.h - 200, 8); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✈️ АЭРОПОРТ', b.x + b.w / 2, b.y + 225);
+      } else if (b.kind === 'stadium') {
+        ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 36); ctx.fill();
+        ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.roundRect(b.x + 44, b.y + 44, b.w - 88, b.h - 88, 12); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.strokeRect(b.x + 54, b.y + 54, b.w - 108, b.h - 108);
+      } else if (b.kind === 'city_mall') {
+        ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(b.x + 16, b.y + 16, b.w - 32, b.h - 32, 20); ctx.fill();
+        ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, 88, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🏙️ СИТИ-ПЛАЗА', b.x + b.w / 2, b.y + b.h / 2 + 5);
+      } else if (b.kind === 'park' || b.kind === 'mega_park') {
+        ctx.fillStyle = isNight ? '#14532d' : '#22c55e'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
+        ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, b.kind === 'mega_park' ? 54 : 25, 0, Math.PI * 2); ctx.fill();
+      } else if (b.kind === 'skyscraper') {
+        ctx.fillStyle = isNight ? '#0f172a' : '#1d4ed8'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
+        ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 2; ctx.stroke();
+      } else if (b.kind === 'cafe_quarter') {
+        ctx.fillStyle = '#d6d3d1'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
+        ctx.fillStyle = '#c2410c'; ctx.beginPath(); ctx.roundRect(b.x + 10, b.y + 10, b.w - 20, b.h * 0.54, 10); ctx.fill();
+        ['#FC3F1D', '#FCE000', '#28cd41'].forEach((col, idx) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.x + 36 + idx * 52, b.y + b.h - 34, 14, 0, Math.PI * 2); ctx.fill(); });
+      } else {
+        ctx.fillStyle = isNight ? '#44403c' : '#f5f5f4'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
+        ctx.fillStyle = isNight ? '#292524' : b.roof; ctx.beginPath(); ctx.roundRect(b.x + 8, b.y + 8, b.w - 16, b.h - 16, 8); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.roundRect(b.x + 8, b.y + 8, b.w - 16, (b.h - 16) / 2, 8); ctx.fill();
+      }
     }
 
-    // Тротуар квартала с объёмным бордюром
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath(); ctx.roundRect(b.x - 8, b.y - 6, b.w + 20, b.h + 20, 18); ctx.fill();
-    ctx.fillStyle = isNight ? '#27303f' : '#94a3b8';
-    ctx.beginPath(); ctx.roundRect(b.x - 10, b.y - 10, b.w + 20, b.h + 20, 18); ctx.fill();
-    ctx.strokeStyle = isEventActive ? '#f8fafc' : '#cbd5e1'; ctx.lineWidth = 2.5; ctx.stroke();
-
-    if (b.kind === 'airport') {
-      ctx.fillStyle = isNight ? '#1e293b' : '#475569'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(b.x + 22, b.y + 22, b.w - 44, 88);
-      ctx.fillStyle = '#f8fafc';
-      for (let sy = 30; sy <= 98; sy += 12) { ctx.fillRect(b.x + 32, b.y + sy, 24, 5); ctx.fillRect(b.x + b.w - 56, b.y + sy, 24, 5); }
-      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.setLineDash([24, 20]);
-      ctx.beginPath(); ctx.moveTo(b.x + 70, b.y + 66); ctx.lineTo(b.x + b.w - 70, b.y + 66); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = isNight ? '#334155' : '#e2e8f0'; ctx.beginPath(); ctx.roundRect(b.x + 36, b.y + 155, b.w - 72, b.h - 175, 14); ctx.fill();
-      ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.roundRect(b.x + 50, b.y + 168, b.w - 100, b.h - 200, 8); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('✈️ МЕЖДУНАРОДНЫЙ АЭРОПОРТ', b.x + b.w / 2, b.y + 225);
-
-    } else if (b.kind === 'stadium') {
-      ctx.fillStyle = isNight ? '#1e293b' : '#cbd5e1'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 36); ctx.fill();
-      ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.roundRect(b.x + 16, b.y + 16, b.w - 32, b.h - 32, 28); ctx.fill();
-      const fx = b.x + 44, fy = b.y + 44, fw = b.w - 88, fh = b.h - 88;
-      ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 12); ctx.fill();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.strokeRect(fx + 10, fy + 10, fw - 20, fh - 20);
-      ctx.beginPath(); ctx.moveTo(fx + fw / 2, fy + 10); ctx.lineTo(fx + fw / 2, fy + fh - 10); ctx.stroke();
-      ctx.beginPath(); ctx.arc(fx + fw / 2, fy + fh / 2, 34, 0, Math.PI * 2); ctx.stroke();
-
-    } else if (b.kind === 'city_mall') {
-      ctx.fillStyle = isNight ? '#0f172a' : '#334155'; ctx.beginPath(); ctx.roundRect(b.x + 16, b.y + 16, b.w - 32, b.h - 32, 20); ctx.fill();
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.stroke();
-      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      const g = ctx.createRadialGradient(cx - 15, cy - 15, 10, cx, cy, 90);
-      g.addColorStop(0, '#7dd3fc'); g.addColorStop(1, '#0369a1');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 88, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🏙️ СИТИ-ПЛАЗА', cx, cy + 5);
-
-    } else if (b.kind === 'fun_park') {
-      ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 16); ctx.fill();
-      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.roundRect(b.x + 22, b.y + 22, b.w - 44, b.h - 44, 14); ctx.fill();
-      const wx = b.x + b.w * 0.38, wy = b.y + b.h * 0.5, wr = 78;
-      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2); ctx.stroke();
-      const rot = Date.now() / 1500;
-      for (let i = 0; i < 10; i++) {
-        const a = rot + i * (Math.PI / 5), cx = wx + Math.cos(a) * wr, cy = wy + Math.sin(a) * wr;
-        ctx.fillStyle = i % 2 === 0 ? '#FCE000' : '#38bdf8'; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
-      }
-
-    } else if (b.kind === 'cargo_port') {
-      ctx.fillStyle = isNight ? '#1e293b' : '#64748b'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
-        ctx.fillStyle = (r + c) % 2 === 0 ? '#dc2626' : '#2563eb';
-        ctx.fillRect(b.x + 30 + c * 62, b.y + 34 + r * 42, 48, 22);
-      }
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🏭 ГРУЗОВОЙ ПОРТ', b.x + b.w / 2, b.y + b.h - 22);
-
-    } else if (b.kind === 'park' || b.kind === 'mega_park') {
-      ctx.fillStyle = isNight ? '#14532d' : '#22c55e'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(b.x + b.w / 2 - 8, b.y + 8, 16, b.h - 16);
-      ctx.fillRect(b.x + 8, b.y + b.h / 2 - 8, b.w - 16, 16);
-      const rP = b.kind === 'mega_park' ? 54 : 25;
-      ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, rP, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.stroke();
-
-    } else if (b.kind === 'promenade') {
-      ctx.fillStyle = '#f1f5f9'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
-      ctx.fillStyle = '#22c55e'; ctx.fillRect(b.x + 12, b.y + 12, b.w - 24, 30);
-      ctx.fillStyle = '#78350f'; ctx.fillRect(b.x + b.w / 2 - 16, b.y + b.h - 6, 32, 48);
-
-    } else if (b.kind === 'skyscraper') {
-      // Объёмный стеклянный небоскрёб со ступенчатой крышей
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.roundRect(b.x + 12, b.y + 12, b.w, b.h, 14); ctx.fill();
-      ctx.fillStyle = isNight ? '#1e293b' : '#475569'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
-      const skyGrad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
-      skyGrad.addColorStop(0, isNight ? '#0f172a' : '#1d4ed8');
-      skyGrad.addColorStop(1, isNight ? '#1e3a8a' : '#38bdf8');
-      ctx.fillStyle = skyGrad; ctx.beginPath(); ctx.roundRect(b.x + 12, b.y + 12, b.w - 24, b.h - 24, 10); ctx.fill();
-      ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = isNight ? '#334155' : '#e2e8f0'; ctx.fillRect(b.x + 28, b.y + 28, b.w - 56, b.h - 56);
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(b.x + 40, b.y + 40, 24, 18);
-
-    } else if (b.kind === 'cafe_quarter') {
-      ctx.fillStyle = isNight ? '#292524' : '#d6d3d1'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
-      const ch = b.h * 0.54;
-      ctx.fillStyle = isNight ? '#7c2d12' : '#c2410c'; ctx.beginPath(); ctx.roundRect(b.x + 10, b.y + 10, b.w - 20, ch, 10); ctx.fill();
-      ctx.fillStyle = isNight ? '#9a3412' : '#ea580c'; ctx.beginPath(); ctx.roundRect(b.x + 16, b.y + 16, b.w - 32, ch - 12, 6); ctx.fill();
-      ['#FC3F1D', '#FCE000', '#28cd41'].forEach((col, idx) => {
-        const ux = b.x + 36 + idx * 52, uy = b.y + b.h - 34;
-        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ux, uy, 14, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ux, uy, 4, 0, Math.PI * 2); ctx.fill();
-      });
-
-    } else {
-      // Жилой дом с объёмной двускатной крышей, коньком, дымоходом и светящимися окнами
-      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.roundRect(b.x + 10, b.y + 10, b.w, b.h, 12); ctx.fill();
-      ctx.fillStyle = isNight ? '#44403c' : '#f5f5f4'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
-      ctx.fillStyle = isNight ? '#292524' : b.roof; ctx.beginPath(); ctx.roundRect(b.x + 8, b.y + 8, b.w - 16, b.h - 16, 8); ctx.fill();
-      // Светлая грань крыши (объём 2.5D)
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.roundRect(b.x + 8, b.y + 8, b.w - 16, (b.h - 16) / 2, 8); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(b.x + 16, b.y + b.h / 2); ctx.lineTo(b.x + b.w - 16, b.y + b.h / 2); ctx.stroke();
-      ctx.fillStyle = '#334155'; ctx.fillRect(b.x + 24, b.y + 20, 14, 14);
-      ctx.fillStyle = isNight ? '#fde047' : '#f59e0b';
-      for (let wx = b.x + 16; wx < b.x + b.w - 20; wx += 22) { ctx.fillRect(wx, b.y + 2, 10, 4); ctx.fillRect(wx, b.y + b.h - 6, 10, 4); }
-    }
-  }
-
-  function draw() {
-    ctx.fillStyle = isNight ? '#161b26' : '#333b48';
-    ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
-    ctx.save(); ctx.translate(window.innerWidth / 2 - car.x, window.innerHeight / 2 - car.y);
-
-    // Аккуратная белая разметка дорог (только на пролётах между перекрёстками, без жёлтых крестов!)
-    const streetNames = ['ул. Петровская', 'пр. Ленина', 'ул. Чехова', 'Садовое кольцо', 'ул. Октябрьская', 'Кутузовский пр-т', 'ул. Фрунзе', 'наб. Пушкинская'];
-    ctx.strokeStyle = isNight ? 'rgba(148,163,184,0.45)' : 'rgba(248,250,252,0.55)';
-    ctx.lineWidth = 2; ctx.setLineDash([16, 16]);
-    for (let i = 1; i < GRID; i++) {
-      const pos = i * BLOCK;
-      for (let seg = 0; seg < 15; seg++) {
-        const sStart = seg * BLOCK + 56, sEnd = (seg + 1) * BLOCK - 56;
-        if (sEnd > sStart) {
-          ctx.beginPath(); ctx.moveTo(pos, sStart); ctx.lineTo(pos, sEnd); ctx.stroke();
-          if (i < 15) { ctx.beginPath(); ctx.moveTo(sStart, pos); ctx.lineTo(sEnd, pos); ctx.stroke(); }
+    function update() {
+      sCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      if (cfg.snow && isEventActive && !gameStarted) { sCtx.fillStyle = 'rgba(255,255,255,0.8)'; for (const sf of snowflakes) { sf.y += sf.vy; sf.x += sf.vx; if (sf.y > window.innerHeight) sf.y = -5; sCtx.beginPath(); sCtx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2); sCtx.fill(); } }
+      if (!gameStarted) return;
+      for (const p of pedestrians) p.pos = (p.pos + p.speed) % ((p.bw + p.bh) * 2);
+      const ac = CARS_DB[save.active], top = keys['ShiftLeft'] ? ac.maxSpeed * 1.25 : ac.maxSpeed;
+      if (keys['KeyW'] || keys['ArrowUp']) { cruiseOn = false; car.speed += (top - car.speed) * 0.04; } else if (cruiseOn) car.speed += (5.0 - car.speed) * 0.05; else if (keys['KeyS'] || keys['ArrowDown']) { cruiseOn = false; car.speed += (-2 - car.speed) * 0.05; } else car.speed *= 0.968;
+      sfxTick++; if (keys['Space']) { cruiseOn = false; car.speed *= 0.88; if (Math.abs(car.speed) > 1.8 && sfxTick % 10 === 0) playSfx('brake'); }
+      let st = 0; if (keys['KeyA'] || keys['ArrowLeft']) st = -0.032; if (keys['KeyD'] || keys['ArrowRight']) st = 0.032;
+      car.steer += (st - car.steer) * 0.14;
+      if (Math.abs(car.speed) > 0.12) { car.angle += car.steer * (car.speed > 0 ? 1 : -1) * Math.min(1, Math.abs(car.speed) / 2); save.fuel = Math.max(0, save.fuel - 0.005); updateHUD(); }
+      document.getElementById('speed-val').innerText = Math.round(Math.abs(car.speed) * 16);
+      const nx = car.x + Math.cos(car.angle) * car.speed, ny = car.y + Math.sin(car.angle) * car.speed;
+      let hit = false; for (const b of blocks) if (nx > b.x - 14 && nx < b.x + b.w + 14 && ny > b.y - 14 && ny < b.y + b.h + 14) { hit = true; break; }
+      if (!hit && nx > 20 && nx < WORLD_SIZE - 20 && ny > 20 && ny < WORLD_SIZE - 20) { car.x = nx; car.y = ny; } else { if (Math.abs(car.speed) > 1.8) playSfx('crash'); car.speed = -car.speed * 0.4; }
+      nearService = services.find(s => Math.hypot(car.x - s.x, car.y - s.y) < 58);
+      const sb = document.getElementById('service-banner'); if (nearService) { sb.style.display = 'block'; sb.innerText = 'Нажмите: ' + nearService.label; } else sb.style.display = 'none';
+      for (const bot of bots) {
+        let stop = false;
+        for (const tl of trafficLights) { const d = Math.hypot(bot.x - tl.x, bot.y - tl.y); if (d > 42 && d < 88 && ((bot.horiz && tl.phase >= 6 && bot.x < tl.x) || (!bot.horiz && (tl.phase < 7 || tl.phase === 13) && bot.y < tl.y))) stop = true; }
+        if (!stop) {
+          const bx = bot.horiz ? (bot.x + bot.speed) % bot.maxPos : bot.x, by = bot.horiz ? bot.y : (bot.y + bot.speed) % bot.maxPos;
+          let hb = false; for (const b of blocks) if (bx > b.x - 18 && bx < b.x + b.w + 18 && by > b.y - 18 && by < b.y + b.h + 18) { hb = true; break; }
+          if (!hb) { bot.x = bx; bot.y = by; }
         }
       }
-      if (i < 15) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-        ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(streetNames[i % streetNames.length].toUpperCase(), pos + 150, 2 * BLOCK - 18);
+      if (state === 'PICKUP' && Math.hypot(car.x - pointA.x, car.y - pointA.y) < 46) { state = 'DROPOFF'; document.getElementById('nav-target-txt').innerText = 'К точке Б: ' + pointB.name; playSfx('door'); }
+      else if (state === 'DROPOFF' && Math.hypot(car.x - pointB.x, car.y - pointB.y) < 46) { save.money += currentOrder.price; save.history.push(currentOrder); playSfx('coin'); persist(); updateHUD(); startSearching(); }
+    }
+
+    function draw() {
+      ctx.fillStyle = isNight ? '#161b26' : '#333b48'; ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+      ctx.save(); ctx.translate(window.innerWidth / 2 - car.x, window.innerHeight / 2 - car.y);
+      ctx.strokeStyle = 'rgba(248,250,252,0.5)'; ctx.lineWidth = 2; ctx.setLineDash([16, 16]);
+      for (let i = 1; i < GRID; i++) { const p = i * BLOCK; for (let s = 0; s < 15; s++) { ctx.beginPath(); ctx.moveTo(p, s * BLOCK + 56); ctx.lineTo(p, (s + 1) * BLOCK - 56); ctx.stroke(); if (i < 15) { ctx.beginPath(); ctx.moveTo(s * BLOCK + 56, p); ctx.lineTo((s + 1) * BLOCK - 56, p); ctx.stroke(); } } }
+      ctx.setLineDash([]);
+      for (let gx = 1; gx < GRID; gx++) for (let gy = 1; gy < 15; gy++) {
+        if (!isOpenInt(gx, gy)) continue;
+        const cx = gx * BLOCK, cy = gy * BLOCK; ctx.fillStyle = 'rgba(255,255,255,0.48)';
+        for (let s = -26; s <= 20; s += 11) { ctx.fillRect(cx - 52, cy + s, 12, 5); ctx.fillRect(cx + 40, cy + s, 12, 5); ctx.fillRect(cx + s, cy - 52, 5, 12); ctx.fillRect(cx + s, cy + 40, 5, 12); }
       }
-    }
-    ctx.setLineDash([]);
-
-    // Пешеходные зебры и белые стоп-линии на перекрёстках
-    for (let gx = 1; gx < GRID; gx++) for (let gy = 1; gy < 15; gy++) {
-      if (!isOpenIntersection(gx, gy)) continue;
-      const cx = gx * BLOCK, cy = gy * BLOCK;
-      ctx.fillStyle = 'rgba(255,255,255,0.48)';
-      for (let s = -26; s <= 20; s += 11) {
-        ctx.fillRect(cx - 52, cy + s, 12, 5); ctx.fillRect(cx + 40, cy + s, 12, 5);
-        ctx.fillRect(cx + s, cy - 52, 5, 12); ctx.fillRect(cx + s, cy + 40, 5, 12);
+      for (const b of blocks) drawDetailedBlock(b);
+      for (const tr of trees) { ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(tr.x - 2, tr.y - 2, tr.r * 0.7, 0, Math.PI * 2); ctx.fill(); }
+      for (const tl of trafficLights) {
+        const hG = tl.phase < 6, hY = tl.phase === 6 || tl.phase === 13, sec = tl.phase < 7 ? (7 - tl.phase) : (14 - tl.phase);
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(tl.x - 66, tl.y - 47, 38, 12, 4); ctx.fill();
+        ctx.fillStyle = (!hG && !hY) ? '#ff3b30' : '#450a0a'; ctx.beginPath(); ctx.arc(tl.x - 60, tl.y - 41, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = hY ? '#FCE000' : '#422006'; ctx.beginPath(); ctx.arc(tl.x - 52, tl.y - 41, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = hG ? '#28cd41' : '#052e16'; ctx.beginPath(); ctx.arc(tl.x - 44, tl.y - 41, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = hG ? '#28cd41' : '#ff3b30'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.fillText(sec, tl.x - 34, tl.y - 38);
       }
-      // Стоп-линии перед зеброй
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      ctx.fillRect(cx - 58, cy + 4, 4, 28); ctx.fillRect(cx + 54, cy - 32, 4, 28);
-    }
-
-    for (const b of blocks) drawDetailedBlock(b);
-
-    for (const tr of trees) {
-      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.arc(tr.x + 4, tr.y + 5, tr.r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = isNight ? '#14532d' : '#16a34a'; ctx.beginPath(); ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2); ctx.fill();
-      if (tr.festive && isEventActive) {
-        ctx.fillStyle = '#FCE000'; ctx.beginPath(); ctx.arc(tr.x, tr.y, 3.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#FC3F1D'; ctx.beginPath(); ctx.arc(tr.x + 6, tr.y + 4, 2.5, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-
-    for (const tl of trafficLights) {
-      const hGreen = tl.phase < 6, hYel = tl.phase === 6 || tl.phase === 13, vGreen = tl.phase >= 7 && tl.phase < 13;
-      const hCol = hGreen ? '#28cd41' : (hYel ? '#FCE000' : '#ff3b30');
-      const vCol = vGreen ? '#28cd41' : (hYel ? '#FCE000' : '#ff3b30');
-      ctx.fillStyle = '#111'; ctx.fillRect(tl.x - 42, tl.y - 42, 12, 12);
-      ctx.fillStyle = hCol; ctx.beginPath(); ctx.arc(tl.x - 36, tl.y - 36, 4.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111'; ctx.fillRect(tl.x + 30, tl.y - 42, 12, 12);
-      ctx.fillStyle = vCol; ctx.beginPath(); ctx.arc(tl.x + 36, tl.y - 36, 4.5, 0, Math.PI * 2); ctx.fill();
-    }
-
-    for (const s of services) {
-      ctx.fillStyle = s.type === 'fuel' ? 'rgba(40,205,65,0.28)' : (s.type === 'wash' ? 'rgba(56,189,248,0.28)' : 'rgba(0,122,255,0.28)');
-      ctx.beginPath(); ctx.arc(s.x, s.y, 38, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = s.type === 'fuel' ? '#28cd41' : (s.type === 'wash' ? '#0ea5e9' : '#007aff');
-      ctx.beginPath(); ctx.roundRect(s.x - 16, s.y - 16, 32, 32, 8); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = '15px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(s.type === 'fuel' ? '⛽' : (s.type === 'wash' ? '🚿' : '🔧'), s.x, s.y + 5);
-    }
-
-    const target = state === 'PICKUP' ? pointA : (state === 'DROPOFF' ? pointB : null);
-    const nav = findShortestRoadPath(target);
-    if (nav.pts.length > 1) {
-      document.getElementById('nav-dist').innerText = `${Math.round(nav.totalDist)} м`;
-      ctx.strokeStyle = state === 'PICKUP' ? '#FC3F1D' : '#FCE000'; ctx.lineWidth = 8;
-      ctx.beginPath(); ctx.moveTo(nav.pts[0].x, nav.pts[0].y);
-      for (let i = 1; i < nav.pts.length; i++) ctx.lineTo(nav.pts[i].x, nav.pts[i].y);
-      ctx.stroke();
-    }
-
-        for (const p of pedestrians) {
-      let px = p.bx, py = p.by;
-      if (p.pos < p.bw) px += p.pos;
-      else if (p.pos < p.bw + p.bh) { px += p.bw; py += p.pos - p.bw; }
-      else if (p.pos < p.bw * 2 + p.bh) { px += p.bw - (p.pos - p.bw - p.bh); py += p.bh; }
-      else { py += p.bh - (p.pos - p.bw * 2 - p.bh); }
-      ctx.fillStyle = p.coat; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = isEventActive ? p.hat : '#fde68a'; ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill();
-    }
-
-    if (target) {
-      const pulse = 24 + Math.sin(Date.now() / 180) * 6;
-      ctx.strokeStyle = state === 'PICKUP' ? '#FC3F1D' : '#28cd41'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(target.x, target.y, pulse, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = state === 'PICKUP' ? 'rgba(252,63,29,0.22)' : 'rgba(40,205,65,0.22)';
-      ctx.beginPath(); ctx.arc(target.x, target.y, pulse, 0, Math.PI * 2); ctx.fill();
-    }
-
-        for (const bot of bots) {
-      if (bot.isBus) {
-        ctx.save(); ctx.translate(bot.x, bot.y); ctx.rotate(bot.angle);
-        ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.roundRect(-35, -12, 72, 26, 6); ctx.fill();
-        ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.roundRect(-35, -12, 70, 24, 6); ctx.fill();
-        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(-27, -10, 54, 20);
-        ctx.fillStyle = '#0369a1'; for (let wx = -20; wx <= 20; wx += 10) ctx.fillRect(wx, -10, 2.5, 20);
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-16, -5, 10, 10); ctx.fillRect(8, -5, 10, 10);
+      for (const s of services) { ctx.fillStyle = s.type === 'fuel' ? '#28cd41' : '#007aff'; ctx.beginPath(); ctx.roundRect(s.x - 16, s.y - 16, 32, 32, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s.type === 'fuel' ? '⛽' : '🔧', s.x, s.y + 5); }
+      const target = state === 'PICKUP' ? pointA : (state === 'DROPOFF' ? pointB : null), nav = findPath(target);
+      if (nav.pts.length > 1) {
+        document.getElementById('nav-dist').innerText = Math.round(nav.totalDist) + ' м';
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = state === 'PICKUP' ? 'rgba(252,63,29,0.32)' : 'rgba(56,189,248,0.32)'; ctx.lineWidth = 24; ctx.beginPath(); ctx.moveTo(nav.pts[0].x, nav.pts[0].y); for (let i = 1; i < nav.pts.length; i++) ctx.lineTo(nav.pts[i].x, nav.pts[i].y); ctx.stroke();
+        ctx.strokeStyle = state === 'PICKUP' ? '#FC3F1D' : '#38bdf8'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(nav.pts[0].x, nav.pts[0].y); for (let i = 1; i < nav.pts.length; i++) ctx.lineTo(nav.pts[i].x, nav.pts[i].y); ctx.stroke();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.5; ctx.setLineDash([12, 18]); ctx.lineDashOffset = -(Date.now() / 32) % 30; ctx.beginPath(); ctx.moveTo(nav.pts[0].x, nav.pts[0].y); for (let i = 1; i < nav.pts.length; i++) ctx.lineTo(nav.pts[i].x, nav.pts[i].y); ctx.stroke();
         ctx.restore();
-      } else {
-        drawCarModel(bot.x, bot.y, bot.angle, bot.color, bot.color, false, isNight, bot.isPlow);
       }
-    }
+      for (const bot of bots) drawCarModel(bot.x, bot.y, bot.angle, bot.color, bot.color, false, isNight, bot.isPlow, false);
+      for (const od of onlineDrivers) {
+        if (od.targetX !== undefined) { od.x += (od.targetX - od.x) * 0.25; od.y += (od.targetY - od.y) * 0.25; }
+        const oc = CARS_DB[od.carId] || CARS_DB.econom; drawCarModel(od.x, od.y, od.angle, oc.body, oc.roof, oc.stripe, isNight, false, false);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(od.name, od.x, od.y - 22);
+      }
+      const ac = CARS_DB[save.active]; drawCarModel(car.x, car.y, car.angle, ac.body, ac.roof, ac.stripe, isNight, false, !!(keys['Space'] || keys['KeyS'] || keys['ArrowDown']));
+      ctx.restore();
 
-    for (const od of onlineDrivers) {
-      if (od.targetX !== undefined) { od.x += (od.targetX - od.x) * 0.25; od.y += (od.targetY - od.y) * 0.25; }
-      const oc = CARS_DB[od.carId] || CARS_DB.econom;
-      drawCarModel(od.x, od.y, od.angle, oc.body, oc.roof, oc.stripe, isNight, false);
-      ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.beginPath(); ctx.roundRect(od.x - 50, od.y - 34, 100, 18, 6); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(od.name, od.x, od.y - 21);
+      const mw = mCanvas.width / dpr, mh = mCanvas.height / dpr; mCtx.fillStyle = '#151c2c'; mCtx.fillRect(0, 0, mw, mh); mCtx.save();
+      if (radarZoomed) { mCtx.translate(mw / 2, mh / 2); mCtx.rotate(-car.angle - Math.PI / 2); mCtx.scale(0.085, 0.085); mCtx.translate(-car.x, -car.y); } else mCtx.scale(mw / WORLD_SIZE, mh / WORLD_SIZE);
+      for (const b of blocks) { mCtx.fillStyle = b.kind === 'sea_water' ? '#0369a1' : '#334155'; mCtx.fillRect(b.x, b.y, b.w, b.h); }
+      for (const od of onlineDrivers) { mCtx.fillStyle = '#28cd41'; mCtx.beginPath(); mCtx.arc(od.x, od.y, 65, 0, Math.PI * 2); mCtx.fill(); }
+      mCtx.restore(); mCtx.save();
+      if (radarZoomed) mCtx.translate(mw / 2, mh / 2); else { const sc = mw / WORLD_SIZE; mCtx.translate(car.x * sc, car.y * sc); mCtx.rotate(car.angle + Math.PI / 2); }
+      mCtx.fillStyle = '#FCE000'; mCtx.beginPath(); mCtx.moveTo(0, -8); mCtx.lineTo(6, 7); mCtx.lineTo(-6, 7); mCtx.closePath(); mCtx.fill(); mCtx.restore();
+      update(); requestAnimationFrame(draw);
     }
-
-    const ac = CARS_DB[save.active];
-    drawCarModel(car.x, car.y, car.angle, ac.body, ac.roof, ac.stripe, isNight, false, !!(keys['Space'] || keys['KeyS'] || keys['ArrowDown']));
-    ctx.restore();
-
-    if (cfg.snow && isEventActive && gameStarted) {
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      for (const sf of snowflakes) { ctx.beginPath(); ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2); ctx.fill(); }
-    }
-
-    const mw = mCanvas.width / dpr, mh = mCanvas.height / dpr;
-    mCtx.fillStyle = '#151c2c'; mCtx.fillRect(0, 0, mw, mh);
-    mCtx.save();
-    if (radarZoomed) { mCtx.translate(mw / 2, mh / 2); mCtx.rotate(-car.angle - Math.PI / 2); mCtx.scale(0.085, 0.085); mCtx.translate(-car.x, -car.y); }
-    else mCtx.scale(mw / WORLD_SIZE, mh / WORLD_SIZE);
-        for (const b of blocks) {
-      mCtx.fillStyle = b.kind === 'sea_water' ? '#0369a1' : (b.kind === 'stadium' ? '#16a34a' : (b.kind.includes('park') ? '#23533a' : (b.kind === 'cafe_quarter' ? '#7c4a2d' : (b.kind === 'city_mall' ? '#2563eb' : '#334155'))));
-      mCtx.fillRect(b.x, b.y, b.w, b.h);
-    }
-    if (nav.pts.length > 1) {
-      mCtx.strokeStyle = state === 'PICKUP' ? '#FC3F1D' : '#FCE000'; mCtx.lineWidth = radarZoomed ? 26 : 55;
-      mCtx.beginPath(); mCtx.moveTo(nav.pts[0].x, nav.pts[0].y);
-      for (let i = 1; i < nav.pts.length; i++) mCtx.lineTo(nav.pts[i].x, nav.pts[i].y);
-      mCtx.stroke();
-    }
-    if (target) {
-      mCtx.fillStyle = state === 'PICKUP' ? '#FC3F1D' : '#28cd41';
-      mCtx.beginPath(); mCtx.arc(target.x, target.y, radarZoomed ? 40 : 75, 0, Math.PI * 2); mCtx.fill();
-    }
-    for (const od of onlineDrivers) { mCtx.fillStyle = '#28cd41'; mCtx.beginPath(); mCtx.arc(od.x, od.y, 65, 0, Math.PI * 2); mCtx.fill(); }
-    mCtx.restore();
-
-    mCtx.save();
-    if (radarZoomed) mCtx.translate(mw / 2, mh / 2);
-    else { const sc = mw / WORLD_SIZE; mCtx.translate(car.x * sc, car.y * sc); mCtx.rotate(car.angle + Math.PI / 2); }
-    mCtx.fillStyle = '#FCE000'; mCtx.beginPath(); mCtx.moveTo(0, -8); mCtx.lineTo(6, 7); mCtx.lineTo(-6, 7); mCtx.closePath(); mCtx.fill();
-    mCtx.restore();
-
-    update(); requestAnimationFrame(draw);
-  }
-  draw();
+    draw();
   </script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
 

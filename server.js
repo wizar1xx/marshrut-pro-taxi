@@ -1,7 +1,13 @@
 ﻿const express = require('express');
+const http = require('http');
+const WebSocket = require('ws');
 const fs = require('fs');
 const path = require('path');
+
 const app = express();
+const server = http.createServer(app);
+const wss = new WebSocket.Server({ server });
+
 const PORT = process.env.PORT || 3000;
 const DB_FILE = path.join(__dirname, 'leaderboard.json');
 
@@ -15,7 +21,6 @@ app.use(express.static(path.join(__dirname, 'public')));
 let cache = {};
 let fileSha = null;
 let lastSyncError = null;
-const activeDrivers = {};
 const chatMessages = [];
 
 async function readLeaders() {
@@ -83,13 +88,82 @@ async function writeLeaders(data) {
   try { fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8'); } catch (e) {}
 }
 
+// === ПОЛНОЦЕННЫЙ WEBSOCKET МУЛЬТИПЛЕЕР ===
+const players = new Map();
+
+function broadcastWorldState() {
+  const list = Array.from(players.values());
+  const payload = JSON.stringify({ type: 'state', players: list });
+  for (const client of wss.clients) {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(payload);
+    }
+  }
+}
+
+wss.on('connection', (ws) => {
+  let clientId = null;
+
+  // Отправляем историю чата при подключении
+  ws.send(JSON.stringify({ type: 'chat_history', messages: chatMessages.slice(-25) }));
+
+  ws.on('message', (raw) => {
+    try {
+      const msg = JSON.parse(raw);
+      if (msg.type === 'pos' && msg.deviceId) {
+        clientId = String(msg.deviceId);
+        players.set(clientId, {
+          deviceId: clientId,
+          name: String(msg.name || 'Водитель').slice(0, 18),
+          x: Number(msg.x) || 900,
+          y: Number(msg.y) || 900,
+          angle: Number(msg.angle) || 0,
+          carId: msg.carId || 'econom',
+          league: msg.league || 'Бронза',
+          city: msg.city || 'taganrog',
+          updatedAt: Date.now()
+        });
+      } else if (msg.type === 'chat' && msg.text) {
+        const item = {
+          id: Date.now() + '_' + Math.floor(Math.random() * 999),
+          name: String(msg.name || 'Водитель').trim().slice(0, 18),
+          text: String(msg.text).trim().slice(0, 80),
+          time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+        };
+        chatMessages.push(item);
+        if (chatMessages.length > 50) chatMessages.shift();
+        const chatPacket = JSON.stringify({ type: 'chat_new', message: item, messages: chatMessages.slice(-25) });
+        for (const client of wss.clients) {
+          if (client.readyState === WebSocket.OPEN) client.send(chatPacket);
+        }
+      }
+    } catch (e) {}
+  });
+
+  ws.on('close', () => {
+    if (clientId) {
+      players.delete(clientId);
+      broadcastWorldState();
+    }
+  });
+});
+
+// Рассылка координат всех машин 15 раз в секунду
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, p] of players.entries()) {
+    if (now - p.updatedAt > 30000) players.delete(id);
+  }
+  if (wss.clients.size > 0) broadcastWorldState();
+}, 65);
+
+// === REST API ДЛЯ ЛИДЕРОВ И ПРОВЕРКИ НИКОВ ===
 app.get('/api/status', async (req, res) => {
   await readLeaders();
   res.json({
     tokenConfigured: Boolean(GH_TOKEN),
-    playersCount: Object.keys(cache).length,
-    onlineCount: Object.keys(activeDrivers).length,
-    chatCount: chatMessages.length,
+    leadersCount: Object.keys(cache).length,
+    wsOnlineCount: players.size,
     lastSyncError
   });
 });
@@ -140,53 +214,10 @@ app.post('/api/leaders', async (req, res) => {
   res.json({ ok: true });
 });
 
-// Живой мультиплеер (координаты игроков)
-app.post('/api/online', (req, res) => {
-  const { deviceId, name, x, y, angle, carId, league } = req.body || {};
-  const now = Date.now();
-  if (deviceId && name) {
-    activeDrivers[deviceId] = {
-      deviceId: String(deviceId),
-      name: String(name).slice(0, 18),
-      x: Number(x) || 900,
-      y: Number(y) || 900,
-      angle: Number(angle) || 0,
-      carId: carId || 'econom',
-      league: league || 'Бронза',
-      updatedAt: now
-    };
-  }
-  for (const id of Object.keys(activeDrivers)) {
-    if (now - activeDrivers[id].updatedAt > 25000) delete activeDrivers[id];
-  }
-  const all = Object.values(activeDrivers);
-  const others = all.filter(d => d.deviceId !== String(deviceId));
-  res.json({ drivers: others, onlineCount: all.length });
-});
-
-// Онлайн-рация (чат)
-app.get('/api/chat', (req, res) => {
-  res.json(chatMessages.slice(-25));
-});
-
-app.post('/api/chat', (req, res) => {
-  const { name, text } = req.body || {};
-  if (!name || !text || !String(text).trim()) return res.status(400).json({ ok: false });
-  chatMessages.push({
-    id: Date.now() + '_' + Math.floor(Math.random() * 999),
-    name: String(name).trim().slice(0, 18),
-    text: String(text).trim().slice(0, 80),
-    time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-  });
-  if (chatMessages.length > 50) chatMessages.shift();
-  res.json({ ok: true, messages: chatMessages.slice(-25) });
-});
-
-// Fallback строго в самом конце!
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Сервер запущен на порту ${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`WebSocket + HTTP сервер запущен на порту ${PORT}`);
 });

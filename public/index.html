@@ -1040,7 +1040,7 @@
       persist();
       document.getElementById('driver-badge').innerHTML = `<span class="dot-y"></span> ${save.name}`;
       document.getElementById('start-screen').style.display = 'none';
-      gameStarted = true; updateHUD(); startSearching(); syncOnlinePosition();
+      gameStarted = true; updateHUD(); startSearching(); 
     };
     document.getElementById('menu-btn').onclick = () => {
       gameStarted = false; clearTimeout(searchTimer); clearInterval(offerTimer);
@@ -1154,7 +1154,7 @@
       const sp = document.getElementById('speedo-btn');
       if (lbl) lbl.innerText = cruiseOn ? 'КРУИЗ 80' : 'КМ/Ч';
       if (sp) sp.style.borderColor = cruiseOn ? '#28cd41' : '#38bdf8';
-      showToast(cruiseOn ? '🚗 Круиз-контроль включён (80 км/ч)' : 'Круиз-контроль выключен');
+      showToast(cruiseOn ? 'Круиз-контроль включен (80 км/ч)' : 'Круиз-контроль выключен');
     }
     document.getElementById('speedo-btn').onclick = toggleCruise;
 
@@ -1167,44 +1167,92 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    window.sendChatMsg = async (customText) => {
+    let socket = null;
+    
+    function connectMultiplayer() {
+      const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      socket = new WebSocket(proto + location.host);
+
+      socket.onopen = () => {
+        const op = document.getElementById('online-pill');
+        if (op) op.style.borderColor = '#28cd41';
+      };
+
+      socket.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'state') {
+            const all = msg.players || new Array();
+            const op = document.getElementById('online-pill');
+            if (op) op.innerText = '🟢 ' + Math.max(1, all.length) + ' в сети';
+
+            const others = all.filter(p => p.deviceId !== db.deviceId);
+            const nextList = new Array();
+            for (const d of others) {
+              const ex = onlineDrivers.find(o => o.deviceId === d.deviceId);
+              if (ex) {
+                ex.targetX = d.x; ex.targetY = d.y; ex.angle = d.angle;
+                ex.name = d.name; ex.carId = d.carId;
+                nextList.push(ex);
+              } else {
+                d.targetX = d.x; d.targetY = d.y;
+                nextList.push(d);
+              }
+            }
+            onlineDrivers = nextList;
+          } else if (msg.type === 'chat_history') {
+            renderChatList(msg.messages);
+          } else if (msg.type === 'chat_new') {
+            renderChatList(msg.messages);
+            const cm = document.getElementById('chat-modal');
+            if ((!cm || cm.style.display !== 'flex') && msg.message && msg.message.name !== save.name) {
+              showToast('💬 ' + msg.message.name + ': ' + msg.message.text);
+            }
+          }
+        } catch (e) {}
+      };
+
+      socket.onclose = () => {
+        const op = document.getElementById('online-pill');
+        if (op) op.style.borderColor = '#ef4444';
+        setTimeout(connectMultiplayer, 2000);
+      };
+    }
+    connectMultiplayer();
+
+    // Отправляем свои координаты в WebSocket 15 раз в секунду
+    setInterval(() => {
+      if (!socket || socket.readyState !== WebSocket.OPEN || !db || !save) return;
+      const lg = getDriverLeague(save);
+      socket.send(JSON.stringify({
+        type: 'pos',
+        deviceId: db.deviceId,
+        name: save.name,
+        x: Math.round(car.x),
+        y: Math.round(car.y),
+        angle: +car.angle.toFixed(2),
+        carId: save.active,
+        league: lg.title,
+        city: currentCity
+      }));
+    }, 65);
+
+    window.sendChatMsg = (customText) => {
       const inp = document.getElementById('chat-input');
       const txt = customText || (inp ? inp.value.trim() : '');
       if (!txt) return;
       if (!customText && inp) inp.value = '';
-      try {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: save.name, text: txt })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.messages) renderChatList(data.messages);
-          else loadChatMessages();
-        }
-      } catch (e) {}
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: 'chat', name: save.name, text: txt }));
+      }
     };
     document.getElementById('chat-send-btn').onclick = () => sendChatMsg();
     document.getElementById('chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatMsg(); };
 
-    async function loadChatMessages() {
-      try {
-        const res = await fetch('/api/chat');
-        if (!res.ok) return;
-        const msgs = await res.json();
-        renderChatList(msgs);
-      } catch (e) {}
-    }
-
     document.getElementById('chat-btn').onclick = () => {
-      loadChatMessages();
       document.getElementById('chat-modal').style.display = 'flex';
     };
-    setInterval(() => {
-      const cm = document.getElementById('chat-modal');
-      if (cm && cm.style.display === 'flex') loadChatMessages();
-    }, 1500);
+
     function calcCareerScore(p) {
       const fl = p.fleet ? ((p.fleet.solaris || 0) + (p.fleet.k5 || 0) + (p.fleet.merc || 0)) : 0;
       const ord = (p.history || []).length;
@@ -2064,6 +2112,9 @@
   </script>
 </body>
 </html>
+
+
+
 
 
 

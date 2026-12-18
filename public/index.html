@@ -820,11 +820,24 @@
     bindTouchBtn('btn-down', 'ArrowDown');
     bindTouchBtn('btn-nitro', 'ShiftLeft');
 
-    const bots = Array.from({ length: 38 }, (_, i) => {
-      const horiz = i % 2 === 0, line = (i % (GRID - 1) + 1) * BLOCK;
-      const isPlow = i % 8 === 0; const isBus = !isPlow && (i % 5 === 0);
+    const openHorizLines =;
+    const openVertLines =;
+    const bots = Array.from({ length: 34 }, (_, i) => {
+      const horiz = i % 2 === 0;
+      const gridLine = horiz ? openHorizLines[i % openHorizLines.length] : openVertLines[i % openVertLines.length];
+      const line = gridLine * BLOCK;
+      const isPlow = i % 8 === 0;
+      const isBus = !isPlow && (i % 4 === 0);
       const c = isPlow ? '#ea580c' : ['#ffffff', '#3a3a3c', '#3b6998', '#b83227', '#8e8e93'][i % 5];
-      return { x: horiz ? Math.random() * WORLD_SIZE : line + 16, y: horiz ? line + 16 : Math.random() * WORLD_SIZE, horiz, speed: isPlow ? 0.95 : 1.25, angle: horiz ? 0 : Math.PI / 2, color: isBus ? '#0284c7' : c, isPlow, isBus };
+      const maxPos = horiz ? WORLD_SIZE : 15 * BLOCK;
+      return {
+        x: horiz ? Math.random() * maxPos : line + 18,
+        y: horiz ? line + 18 : Math.random() * maxPos,
+        horiz, maxPos,
+        speed: isBus ? 1.05 : (isPlow ? 0.95 : 1.3),
+        angle: horiz ? 0 : Math.PI / 2,
+        color: isBus ? '#0284c7' : c, isPlow, isBus
+      };
     });
 
     let state = 'SEARCHING', pointA = null, pointB = null, currentOrder = null, timeLeft = 0, nearService = null;
@@ -1861,6 +1874,7 @@
   </script>
 </body>
 </html>
+
 
 
 

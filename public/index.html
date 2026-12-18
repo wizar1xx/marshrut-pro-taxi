@@ -1103,49 +1103,7 @@
     }, 45000);
 
     let onlineDrivers = new Array();
-    async function syncOnlinePosition() {
-      if (!gameStarted || !db || !save) return;
-      try {
-        const lg = getDriverLeague(save);
-        const res = await fetch('/api/online', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            deviceId: db.deviceId,
-            name: save.name,
-            x: Math.round(car.x),
-            y: Math.round(car.y),
-            angle: +car.angle.toFixed(2),
-            carId: save.active,
-            league: lg.title
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const incoming = data.drivers || new Array();
-          const nextList = new Array();
-          for (const d of incoming) {
-            const existing = onlineDrivers.find(o => o.deviceId === d.deviceId);
-            if (existing) {
-              existing.targetX = d.x;
-              existing.targetY = d.y;
-              existing.angle = d.angle;
-              existing.name = d.name;
-              existing.carId = d.carId;
-              nextList.push(existing);
-            } else {
-              d.targetX = d.x;
-              d.targetY = d.y;
-              nextList.push(d);
-            }
-          }
-          onlineDrivers = nextList;
-          const op = document.getElementById('online-pill');
-          if (op) op.innerText = '🟢 ' + (data.onlineCount || 1) + ' в сети';
-        }
-      } catch (e) {}
-    }
-    setInterval(syncOnlinePosition, 450);
+    
 
         let cruiseOn = false;
     function toggleCruise() {
@@ -2112,6 +2070,7 @@
   </script>
 </body>
 </html>
+
 
 
 

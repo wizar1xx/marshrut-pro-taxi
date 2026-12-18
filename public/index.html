@@ -636,7 +636,6 @@
     const blocks = [], trees = [], services = [], trafficLights = [], streetLamps = [], pedestrians = [], skidMarks = [], yachts = [];
     const roofColors = ['#9c4a3b', '#52657a', '#a67b56', '#4a5568', '#7c4d5b', '#6b5b4b'];
 
-    // Карта перекрытых дорог (для крупных объектов: парк, аэропорт, сити-молл)
     const blockedEdges = new Set();
     function blockRoadBetween(gx1, gy1, gx2, gy2) {
       blockedEdges.add(`${gx1},${gy1}-${gx2},${gy2}`);
@@ -646,30 +645,48 @@
       return blockedEdges.has(`${gx1},${gy1}-${gx2},${gy2}`);
     }
 
-    // Большой Центральный Парк (занимает 2x2 квартала: gx 3..4, gy 5..6)
-    blockRoadBetween(4, 5, 4, 6);
-    blockRoadBetween(3, 6, 4, 6);
-    blockRoadBetween(4, 6, 5, 6);
-    blockRoadBetween(4, 6, 4, 7);
+    // Функция перекрытия внутренней сетки дорог для любого мега-объекта [gx0..gx1, gy0..gy1]
+    function blockMegaZone(gx0, gy0, gx1, gy1) {
+      for (let x = gx0; x <= gx1; x++) {
+        for (let y = gy0; y <= gy1; y++) {
+          if (x > gx0 && x < gx1) {
+            if (y > gy0) blockRoadBetween(x, y - 1, x, y);
+            if (y < gy1) blockRoadBetween(x, y, x, y + 1);
+          }
+          if (y > gy0 && y < gy1) {
+            if (x > gx0) blockRoadBetween(x - 1, y, x, y);
+            if (x < gx1) blockRoadBetween(x, y, x + 1, y);
+          }
+        }
+      }
+    }
 
-    // Деловой Сити-Центр / ТРЦ (2x2 квартала: gx 8..9, gy 7..8)
-    blockRoadBetween(9, 7, 9, 8);
-    blockRoadBetween(8, 8, 9, 8);
-    blockRoadBetween(9, 8, 10, 8);
-    blockRoadBetween(9, 8, 9, 9);
+    // 1. Стадион «Арена» (кварталы gx 1..2, gy 1..2 -> узлы 1..3, 1..3)
+    blockMegaZone(1, 1, 3, 3);
+    // 2. Центральный Мега-Парк (кварталы gx 3..4, gy 5..6 -> узлы 3..5, 5..7)
+    blockMegaZone(3, 5, 5, 7);
+    // 3. Парк Аттракционов (кварталы gx 1..2, gy 10..11 -> узлы 1..3, 10..12)
+    blockMegaZone(1, 10, 3, 12);
+    // 4. Деловой Сити-Центр (кварталы gx 8..9, gy 7..8 -> узлы 8..10, 7..9)
+    blockMegaZone(8, 7, 10, 9);
+    // 5. Международный Аэропорт (кварталы gx 13..15, gy 2..3 -> узлы 13..16, 2..4)
+    blockMegaZone(13, 2, 16, 4);
+    // 6. Грузовой Порт (кварталы gx 14..15, gy 12..13 -> узлы 14..16, 12..14)
+    blockMegaZone(14, 12, 16, 14);
 
-    // Аэропорт на северо-востоке (3x2 квартала: gx 13..15, gy 2..3)
-    blockRoadBetween(14, 2, 14, 3); blockRoadBetween(15, 2, 15, 3);
-    blockRoadBetween(13, 3, 14, 3); blockRoadBetween(14, 3, 15, 3); blockRoadBetween(15, 3, 16, 3);
-    blockRoadBetween(14, 3, 14, 4); blockRoadBetween(15, 3, 15, 4);
+    function isInsideMegaZone(gx, gy) {
+      if (gx >= 1 && gx <= 2 && gy >= 1 && gy <= 2) return !(gx === 1 && gy === 1);
+      if (gx >= 3 && gx <= 4 && gy >= 5 && gy <= 6) return !(gx === 3 && gy === 5);
+      if (gx >= 1 && gx <= 2 && gy >= 10 && gy <= 11) return !(gx === 1 && gy === 10);
+      if (gx >= 8 && gx <= 9 && gy >= 7 && gy <= 8) return !(gx === 8 && gy === 7);
+      if (gx >= 13 && gx <= 15 && gy >= 2 && gy <= 3) return !(gx === 13 && gy === 2);
+      if (gx >= 14 && gx <= 15 && gy >= 12 && gy <= 13) return !(gx === 14 && gy === 12);
+      return false;
+    }
 
-    // Южная Набережная и Залив (gy >= 15)
     for (let gx = 0; gx < GRID - 1; gx++) {
       for (let gy = 0; gy < GRID - 1; gy++) {
-        // Пропускаем внутренние клетки мега-объектов
-        if ((gx === 4 && gy === 5) || (gx === 3 && gy === 6) || (gx === 4 && gy === 6)) continue;
-        if ((gx === 9 && gy === 7) || (gx === 8 && gy === 8) || (gx === 9 && gy === 8)) continue;
-        if (gx >= 13 && gx <= 15 && gy >= 2 && gy <= 3 && !(gx === 13 && gy === 2)) continue;
+        if (isInsideMegaZone(gx, gy)) continue;
 
         let bx = gx * BLOCK + ROAD / 2 + 14;
         let by = gy * BLOCK + ROAD / 2 + 14;
@@ -677,12 +694,18 @@
         let bh = BLOCK - ROAD - 28;
         let kind = 'historic';
 
-        if (gx === 3 && gy === 5) {
+        if (gx === 1 && gy === 1) {
+          kind = 'stadium'; bw = BLOCK * 2 - ROAD - 28; bh = BLOCK * 2 - ROAD - 28;
+        } else if (gx === 3 && gy === 5) {
           kind = 'mega_park'; bw = BLOCK * 2 - ROAD - 28; bh = BLOCK * 2 - ROAD - 28;
+        } else if (gx === 1 && gy === 10) {
+          kind = 'fun_park'; bw = BLOCK * 2 - ROAD - 28; bh = BLOCK * 2 - ROAD - 28;
         } else if (gx === 8 && gy === 7) {
           kind = 'city_mall'; bw = BLOCK * 2 - ROAD - 28; bh = BLOCK * 2 - ROAD - 28;
         } else if (gx === 13 && gy === 2) {
           kind = 'airport'; bw = BLOCK * 3 - ROAD - 28; bh = BLOCK * 2 - ROAD - 28;
+        } else if (gx === 14 && gy === 12) {
+          kind = 'cargo_port'; bw = BLOCK * 2 - ROAD - 28; bh = BLOCK * 2 - ROAD - 28;
         } else if (gy >= 15) {
           kind = 'sea_water';
           if (gy === 15 && gx % 3 === 1) yachts.push({ x: bx + bw / 2, y: by + 35, angle: 0 });
@@ -700,7 +723,7 @@
 
         blocks.push({ x: bx, y: by, w: bw, h: bh, kind, roof: roofColors[(gx * 2 + gy) % roofColors.length] });
 
-        if (kind !== 'sea_water' && kind !== 'airport') {
+        if (!['sea_water', 'airport', 'stadium', 'cargo_port'].includes(kind)) {
           streetLamps.push({ x: bx - 4, y: by - 4 }, { x: bx + bw + 4, y: by + bh + 4 });
         }
 
@@ -711,11 +734,9 @@
           }
         } else if (kind === 'promenade') {
           trees.push({ x: bx + 35, y: by + 25, r: 12, festive: true }, { x: bx + bw - 35, y: by + 25, r: 12, festive: false });
-        } else if (kind === 'tower_complex') {
-          trees.push({ x: bx + bw / 2, y: by + bh / 2 - 6, r: 15, festive: true });
         }
 
-        if ((gx + gy) % 2 === 0 && kind !== 'sea_water' && kind !== 'airport') {
+        if ((gx + gy) % 2 === 0 && !['sea_water', 'airport', 'stadium', 'cargo_port'].includes(kind)) {
           pedestrians.push({
             bx: bx - 5, by: by - 5, bw: bw + 10, bh: bh + 10, pos: Math.random() * 800, speed: 0.45,
             coat: ['#1e3a8a', '#991b1b', '#065f46', '#581c87', '#334155'][(gx + gy) % 5],
@@ -725,22 +746,27 @@
       }
     }
 
+    // Ставим светофоры ТОЛЬКО на обычных открытых перекрёстках вдали от стен мега-объектов
+    function isOpenIntersection(gx, gy) {
+      if (gx <= 0 || gx >= GRID || gy <= 0 || gy >= 15) return false;
+      return !isRoadBlocked(gx - 1, gy, gx, gy) && !isRoadBlocked(gx, gy, gx + 1, gy) &&
+             !isRoadBlocked(gx, gy - 1, gx, gy) && !isRoadBlocked(gx, gy, gx, gy + 1);
+    }
+
     for (let gx = 1; gx < GRID; gx++) {
       for (let gy = 1; gy < 15; gy++) {
-        // Не ставим светофоры внутри мега-объектов
-        if (gx === 4 && gy === 6) continue;
-        if (gx === 9 && gy === 8) continue;
-        if ((gx === 14 || gx === 15) && gy === 3) continue;
-        if ((gx + gy) % 2 === 0) trafficLights.push({ x: gx * BLOCK, y: gy * BLOCK, phase: (gx * 3 + gy * 5) % 14, fineCooldown: 0 });
+        if (isOpenIntersection(gx, gy) && (gx + gy) % 2 === 0) {
+          trafficLights.push({ x: gx * BLOCK, y: gy * BLOCK, phase: (gx * 3 + gy * 5) % 14, fineCooldown: 0 });
+        }
       }
     }
     setInterval(() => {
       for (const tl of trafficLights) { tl.phase = (tl.phase + 1) % 14; if (tl.fineCooldown > 0) tl.fineCooldown--; }
     }, 1000);
 
-    [[2, 2], [6, 3], [11, 5], [15, 8], [4, 12], [12, 13]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'fuel', label: '⛽ АЗС (150 ₽)' }));
-    [[5, 4], [10, 4], [7, 10], [14, 11], [3, 14]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'repair', label: '🔧 СТО Ремонт (200 ₽)' }));
-    const speedCameras = [[3, 4], [6, 7], [11, 6], [13, 10], [7, 13]].map(([gx, gy]) => ({ x: gx * BLOCK + 130, y: gy * BLOCK, cooldown: 0 }));
+    [[4, 2], [6, 3], [11, 5], [16, 8], [4, 12], [12, 13]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'fuel', label: '⛽ АЗС (150 ₽)' }));
+    [[5, 4], [10, 4], [7, 10], [13, 11], [4, 14]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'repair', label: '🔧 СТО Ремонт (200 ₽)' }));
+    const speedCameras = [[4, 4], [6, 7], [11, 6], [13, 10], [7, 13]].map(([gx, gy]) => ({ x: gx * BLOCK + 130, y: gy * BLOCK, cooldown: 0 }));
 
     function drawCarModel(x, y, angle, bodyColor, roofColor, hasTaxiSign, headlightsOn, isPlow = false) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
@@ -1312,7 +1338,77 @@
       ctx.strokeStyle = isEventActive ? (isNight ? '#94a3b8' : '#f1f5f9') : (isNight ? '#334155' : '#94a3b8');
       ctx.lineWidth = isEventActive ? 3 : 2; ctx.stroke();
 
-      if (b.kind === 'airport') {
+            if (b.kind === 'stadium') {
+        // Стадион «Арена»: чаша трибун, зелёный газон, разметка поля, ворота и прожекторы
+        ctx.fillStyle = isNight ? '#1e293b' : '#94a3b8';
+        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 36); ctx.fill();
+        ctx.fillStyle = isNight ? '#334155' : '#cbd5e1';
+        ctx.beginPath(); ctx.roundRect(b.x + 18, b.y + 18, b.w - 36, b.h - 36, 28); ctx.fill();
+        // Футбольное поле
+        const fx = b.x + 48, fy = b.y + 48, fw = b.w - 96, fh = b.h - 96;
+        ctx.fillStyle = isEventActive ? '#15803d' : '#16a34a';
+        ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 12); ctx.fill();
+        // Разметка поля
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
+        ctx.strokeRect(fx + 10, fy + 10, fw - 20, fh - 20);
+        ctx.beginPath(); ctx.moveTo(fx + fw / 2, fy + 10); ctx.lineTo(fx + fw / 2, fy + fh - 10); ctx.stroke();
+        ctx.beginPath(); ctx.arc(fx + fw / 2, fy + fh / 2, 36, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeRect(fx + 10, fy + fh / 2 - 42, 34, 84);
+        ctx.strokeRect(fx + fw - 44, fy + fh / 2 - 42, 34, 84);
+        // 4 мачты освещения по углам
+        [[b.x + 24, b.y + 24], [b.x + b.w - 24, b.y + 24], [b.x + 24, b.y + b.h - 24], [b.x + b.w - 24, b.y + b.h - 24]].forEach(([mx, my]) => {
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(mx, my, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI * 2); ctx.fill();
+        });
+
+      } else if (b.kind === 'fun_park') {
+        // Парк Аттракционов с вращающимся Колесом Обозрения и каруселью
+        ctx.fillStyle = isEventActive ? '#1e3a2f' : '#4ade80';
+        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 16); ctx.fill();
+        ctx.fillStyle = isNight ? '#334155' : '#e2e8f0';
+        ctx.beginPath(); ctx.roundRect(b.x + 24, b.y + 24, b.w - 48, b.h - 48, 16); ctx.fill();
+
+        // Колесо обозрения (вид сверху с вращающимися разноцветными кабинками)
+        const wx = b.x + b.w * 0.36, wy = b.y + b.h * 0.5, wr = 82;
+        ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2); ctx.stroke();
+        const rot = Date.now() / 1500;
+        const cabCols = ['#FCE000', '#38bdf8', '#28cd41', '#a855f7', '#fb923c', '#f43f5e'];
+        for (let i = 0; i < 12; i++) {
+          const ang = rot + i * (Math.PI / 6);
+          const cx = wx + Math.cos(ang) * wr, cy = wy + Math.sin(ang) * wr;
+          ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(cx, cy); ctx.stroke();
+          ctx.fillStyle = cabCols[i % cabCols.length];
+          ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+        }
+        // Карусель справа
+        const kx = b.x + b.w * 0.76, ky = b.y + b.h * 0.5;
+        ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(kx, ky, 44, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FCE000'; ctx.lineWidth = 3; ctx.stroke();
+
+      } else if (b.kind === 'cargo_port') {
+        // Промышленный Грузовой Порт: терминал, контейнеры и козловые краны
+        ctx.fillStyle = isNight ? '#1e293b' : '#64748b';
+        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
+        const contCols = ['#dc2626', '#2563eb', '#d97706', '#059669'];
+        for (let row = 0; row < 4; row++) {
+          for (let col = 0; col < 5; col++) {
+            ctx.fillStyle = contCols[(row + col) % contCols.length];
+            ctx.fillRect(b.x + 28 + col * 52, b.y + 32 + row * 34, 42, 20);
+          }
+        }
+        // Два жёлтых портовых крана
+        [b.x + 110, b.x + b.w - 110].forEach(cx => {
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(cx - 10, b.y + 20, 20, b.h - 40);
+          ctx.strokeStyle = '#18181b'; ctx.lineWidth = 2;
+          ctx.strokeRect(cx - 10, b.y + 20, 20, b.h - 40);
+        });
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🏭 ГРУЗОВОЙ ПОРТ', b.x + b.w / 2, b.y + b.h - 22);
+
+      } else if (b.kind === 'airport') {
         // 1. Бетонный перрон и рулёжные дорожки
         ctx.fillStyle = isNight ? '#1e293b' : '#475569';
         ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
@@ -1724,7 +1820,7 @@
       }
 
       for (const b of blocks) {
-        mCtx.fillStyle = b.kind === 'sea_water' ? '#0369a1' : (b.kind === 'airport' ? '#64748b' : ((b.kind === 'park' || b.kind === 'mega_park') ? '#23533a' : (b.kind === 'city_mall' ? '#2563eb' : '#334155')));
+        mCtx.fillStyle = b.kind === 'sea_water' ? '#0369a1' : (b.kind === 'airport' ? '#64748b' : (b.kind === 'stadium' ? '#16a34a' : (b.kind === 'fun_park' ? '#a855f7' : (b.kind === 'cargo_port' ? '#d97706' : ((b.kind === 'park' || b.kind === 'mega_park') ? '#23533a' : (b.kind === 'city_mall' ? '#2563eb' : '#334155'))))));
         mCtx.fillRect(b.x, b.y, b.w, b.h);
       }
       for (const s of services) {
@@ -1765,6 +1861,9 @@
   </script>
 </body>
 </html>
+
+
+
 
 
 

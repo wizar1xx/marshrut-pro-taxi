@@ -1251,91 +1251,232 @@
 
     function drawCityBlock(b) {
       if (b.kind === 'sea_water') {
-        ctx.fillStyle = isEventActive ? '#1e3a5f' : '#0369a1';
+        // Глубокая вода залива с бликами волн и буйками
+        ctx.fillStyle = isEventActive ? '#172554' : '#0284c7';
         ctx.fillRect(b.x - 60, b.y - 60, b.w + 120, b.h + 120);
-        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2;
-        const wave = Math.sin(Date.now() / 600 + b.x) * 8;
-        ctx.beginPath(); ctx.moveTo(b.x + 20 + wave, b.y + 40); ctx.lineTo(b.x + 90 + wave, b.y + 40); ctx.stroke();
+
+        const t = Date.now() / 700;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 2;
+        for (let wy = 15; wy < b.h; wy += 45) {
+          const shift = Math.sin(t + wy + b.x * 0.01) * 14;
+          ctx.beginPath();
+          ctx.moveTo(b.x + 15 + shift, b.y + wy);
+          ctx.quadraticCurveTo(b.x + 55 + shift, b.y + wy - 6, b.x + 95 + shift, b.y + wy);
+          ctx.stroke();
+        }
+        // Навигационный буёк с мигающим огоньком
+        if (Math.round(b.x) % 600 < 200) {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); ctx.arc(b.x + 50, b.y + 80, 5, 0, Math.PI * 2); ctx.fill();
+          if (Math.floor(Date.now() / 400) % 2 === 0) {
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(b.x + 50, b.y + 80, 2.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
         return;
       }
 
+      // Тротуар квартала
       ctx.fillStyle = isNight ? '#262e3d' : '#64748b';
       ctx.beginPath(); ctx.roundRect(b.x - 10, b.y - 10, b.w + 20, b.h + 20, 18); ctx.fill();
       ctx.strokeStyle = isEventActive ? (isNight ? '#94a3b8' : '#f1f5f9') : (isNight ? '#334155' : '#94a3b8');
       ctx.lineWidth = isEventActive ? 3 : 2; ctx.stroke();
 
       if (b.kind === 'airport') {
-        // Аэропорт: перрон, терминал и взлётно-посадочная полоса
+        // 1. Бетонный перрон и рулёжные дорожки
         ctx.fillStyle = isNight ? '#1e293b' : '#475569';
         ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
-        // ВПП
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(b.x + 24, b.y + 28, b.w - 48, 86);
-        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.setLineDash([24, 20]);
-        ctx.beginPath(); ctx.moveTo(b.x + 44, b.y + 71); ctx.lineTo(b.x + b.w - 44, b.y + 71); ctx.stroke();
-        ctx.setLineDash([]);
-        // Сигнальные огни ВПП
-        const blink = Math.floor(Date.now() / 300) % 2 === 0;
-        ctx.fillStyle = blink ? '#38bdf8' : '#0284c7';
-        for (let lx = b.x + 35; lx < b.x + b.w - 35; lx += 45) {
-          ctx.beginPath(); ctx.arc(lx, b.y + 32, 3.5, 0, Math.PI * 2); ctx.arc(lx, b.y + 110, 3.5, 0, Math.PI * 2); ctx.fill();
+
+        // Жёлтые рулёжные линии к терминалу
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(b.x + 180, b.y + 114); ctx.lineTo(b.x + 180, b.y + 165);
+        ctx.moveTo(b.x + b.w - 180, b.y + 114); ctx.lineTo(b.x + b.w - 180, b.y + 165);
+        ctx.stroke();
+
+        // 2. Взлётно-посадочная полоса (ВПП) с торцевыми зебрами
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(b.x + 24, b.y + 24, b.w - 48, 92);
+        // Белые пороги ВПП (зебра по краям)
+        ctx.fillStyle = '#f8fafc';
+        for (let sy = 32; sy <= 104; sy += 12) {
+          ctx.fillRect(b.x + 34, b.y + sy, 26, 5);
+          ctx.fillRect(b.x + b.w - 60, b.y + sy, 26, 5);
         }
-        // Здание Терминала
-        ctx.fillStyle = isNight ? '#334155' : '#cbd5e1';
-        ctx.beginPath(); ctx.roundRect(b.x + 40, b.y + 145, b.w - 80, b.h - 170, 12); ctx.fill();
-        ctx.fillStyle = '#0284c7'; ctx.fillRect(b.x + 60, b.y + 160, b.w - 120, 22);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('✈️ АЭРОПОРТ • ТЕРМИНАЛ 1', b.x + b.w / 2, b.y + 225);
+        // Осевая линия ВПП
+        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.setLineDash([26, 22]);
+        ctx.beginPath(); ctx.moveTo(b.x + 80, b.y + 70); ctx.lineTo(b.x + b.w - 80, b.y + 70); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Бегущие посадочные огни
+        const stepLight = Math.floor(Date.now() / 160) % 6;
+        for (let i = 0; i < 14; i++) {
+          const lx = b.x + 40 + i * ((b.w - 80) / 13);
+          const active = (i % 6 === stepLight);
+          ctx.fillStyle = active ? '#fef08a' : '#0284c7';
+          ctx.beginPath(); ctx.arc(lx, b.y + 28, active ? 4 : 2.8, 0, Math.PI * 2);
+          ctx.arc(lx, b.y + 112, active ? 4 : 2.8, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 3. Пассажирский самолёт на стоянке у телетрапа
+        const px = b.x + 180, py = b.y + 148;
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.ellipse(px + 4, py + 5, 34, 8, 0, 0, Math.PI * 2); ctx.fill();
+        // Крылья и стабилизатор
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px + 8, py - 34); ctx.lineTo(px + 16, py - 34); ctx.lineTo(px + 6, py); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px + 8, py + 34); ctx.lineTo(px + 16, py + 34); ctx.lineTo(px + 6, py); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(px - 26, py); ctx.lineTo(px - 34, py - 14); ctx.lineTo(px - 28, py - 14); ctx.lineTo(px - 20, py); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(px - 26, py); ctx.lineTo(px - 34, py + 14); ctx.lineTo(px - 28, py + 14); ctx.lineTo(px - 20, py); ctx.fill();
+        // Фюзеляж
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(px, py, 34, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0284c7'; ctx.fillRect(px - 24, py - 2, 42, 4);
+
+        // 4. Здание Терминала с телетрапами и диспетчерской вышкой
+        const termY = b.y + 185, termH = b.h - 205;
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.beginPath(); ctx.roundRect(b.x + 46, termY + 8, b.w - 84, termH, 14); ctx.fill();
+        ctx.fillStyle = isNight ? '#334155' : '#e2e8f0';
+        ctx.beginPath(); ctx.roundRect(b.x + 40, termY, b.w - 80, termH, 14); ctx.fill();
+        // Стеклянный фасад и рёбра крыши
+        ctx.fillStyle = isNight ? '#0369a1' : '#38bdf8';
+        ctx.beginPath(); ctx.roundRect(b.x + 54, termY + 12, b.w - 108, termH - 24, 8); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+        for (let rx = b.x + 85; rx < b.x + b.w - 85; rx += 45) {
+          ctx.beginPath(); ctx.moveTo(rx, termY + 12); ctx.lineTo(rx, termY + termH - 12); ctx.stroke();
+        }
+        // Телетрапы (рукава посадки)
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(px - 5, py + 8, 10, termY - py - 6);
+        ctx.fillRect(b.x + b.w - 185, py + 8, 10, termY - py - 6);
+
+        // Диспетчерская вышка (КДП) справа
+        const twX = b.x + b.w - 62, twY = b.y + 150;
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(twX, twY, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(twX, twY, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FCE000'; ctx.lineWidth = 2; ctx.stroke();
+
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✈️ МЕЖДУНАРОДНЫЙ АЭРОПОРТ', b.x + b.w / 2, termY + termH / 2 + 5);
 
       } else if (b.kind === 'city_mall') {
-        // Огромный ТРЦ и Бизнес-Плаза в центре города
-        ctx.fillStyle = isNight ? '#1e2536' : '#64748b';
+        // Сити-Плаза: благоустроенная площадь, парковка, крылья ТРЦ и стеклянный купол
+        ctx.fillStyle = isNight ? '#1e2536' : '#94a3b8';
         ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 16); ctx.fill();
-        ctx.fillStyle = isNight ? '#0f172a' : '#334155';
-        ctx.beginPath(); ctx.roundRect(b.x + 28, b.y + 28, b.w - 56, b.h - 56, 18); ctx.fill();
-        // Стеклянный купол атриума
-        const grad = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h / 2, 10, b.x + b.w / 2, b.y + b.h / 2, 110);
-        grad.addColorStop(0, '#38bdf8'); grad.addColorStop(1, '#1d4ed8');
-        ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, 95, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('🏙️ СИТИ-ПЛАЗА', b.x + b.w / 2, b.y + b.h / 2 + 5);
 
+        // Плитка площади и разметка VIP-парковки снизу
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5;
+        for (let px = b.x + 40; px < b.x + b.w - 40; px += 22) {
+          ctx.strokeRect(px, b.y + b.h - 32, 18, 24);
+        }
+
+        // Основной корпус ТРЦ со ступенчатой крышей
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.beginPath(); ctx.roundRect(b.x + 34, b.y + 34, b.w - 56, b.h - 74, 20); ctx.fill();
+        ctx.fillStyle = isNight ? '#0f172a' : '#334155';
+        ctx.beginPath(); ctx.roundRect(b.x + 26, b.y + 26, b.w - 52, b.h - 70, 20); ctx.fill();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.stroke();
+
+        // Солнечные панели на боковых крыльях крыши
+        ctx.fillStyle = '#1d4ed8';
+        for (let sy = b.y + 55; sy < b.y + b.h - 90; sy += 26) {
+          ctx.fillRect(b.x + 44, sy, 48, 18);
+          ctx.fillRect(b.x + b.w - 92, sy, 48, 18);
+        }
+
+        // Центральный стеклянный купол с радиальными рёбрами
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2 - 8, rad = 92;
+        const grad = ctx.createRadialGradient(cx - 20, cy - 20, 10, cx, cy, rad);
+        grad.addColorStop(0, '#7dd3fc'); grad.addColorStop(0.6, '#0284c7'); grad.addColorStop(1, '#1e3a8a');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.stroke();
+
+        // Сетка купола
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5;
+        for (let a = 0; a < 8; a++) {
+          const ang = a * (Math.PI / 4);
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad); ctx.stroke();
+        }
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🏙️ СИТИ-ПЛАЗА', cx, cy + 5);
       } else if (b.kind === 'promenade') {
-        // Южная прогулочная набережная с пирсами
-        ctx.fillStyle = isEventActive ? '#334155' : '#cbd5e1';
+        // Южная прогулочная набережная с балюстрадой, фонарями, скамейками и пирсом
+        ctx.fillStyle = isEventActive ? '#334155' : '#e2e8f0';
         ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
+        // Зелёный бульвар вдоль дороги
         ctx.fillStyle = isEventActive ? '#1e3a2f' : '#22c55e';
-        ctx.fillRect(b.x + 14, b.y + 14, b.w - 28, 34);
-        // Деревянный пирс у воды
+        ctx.beginPath(); ctx.roundRect(b.x + 12, b.y + 12, b.w - 24, 34, 8); ctx.fill();
+        // Деревянные скамейки на набережной
         ctx.fillStyle = '#92400e';
-        ctx.fillRect(b.x + b.w / 2 - 18, b.y + b.h - 10, 36, 48);
+        ctx.fillRect(b.x + 28, b.y + 56, 22, 7);
+        ctx.fillRect(b.x + b.w - 50, b.y + 56, 22, 7);
+        // Белая балюстрада у края воды
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(b.x + 6, b.y + b.h - 10, b.w - 12, 6);
+        // Деревянный причал (пирс) с кнехтами, уходящий в залив
+        const pierX = b.x + b.w / 2 - 18;
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(pierX, b.y + b.h - 6, 36, 54);
+        ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5;
+        for (let py = b.y + b.h; py < b.y + b.h + 44; py += 7) {
+          ctx.beginPath(); ctx.moveTo(pierX, py); ctx.lineTo(pierX + 36, py); ctx.stroke();
+        }
 
       } else if (b.kind === 'skyscraper') {
-        // Высотный бизнес-центр со стеклянной крышей и вертолётной площадкой
+        // Высотный небоскрёб со ступенчатой стеклянной крышей и вертолётной площадкой
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.roundRect(b.x + 12, b.y + 12, b.w, b.h, 14); ctx.fill();
         ctx.fillStyle = isNight ? '#1e293b' : '#475569';
-        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
+
+        // Первый уступ крыши
         ctx.fillStyle = isNight ? '#0f172a' : '#1e3a8a';
-        ctx.beginPath(); ctx.roundRect(b.x + 14, b.y + 14, b.w - 28, b.h - 28, 8); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(b.x + 12, b.y + 12, b.w - 24, b.h - 24, 10); ctx.fill();
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.stroke();
-        // Вертолётная площадка H на крыше
+
+        // Второй уступ крыши + техблок
+        ctx.fillStyle = isNight ? '#1e293b' : '#334155';
+        ctx.beginPath(); ctx.roundRect(b.x + 26, b.y + 26, b.w - 52, b.h - 52, 8); ctx.fill();
+
+        // Вертолётная площадка H с сигнальными огнями
+        const hx = b.x + b.w / 2, hy = b.y + b.h / 2;
         ctx.strokeStyle = '#FCE000'; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, 24, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(hx, hy, 25, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = '#FCE000'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('H', b.x + b.w / 2, b.y + b.h / 2 + 6);
+        ctx.fillText('H', hx, hy + 6);
 
       } else if (b.kind === 'park' || b.kind === 'mega_park') {
         ctx.fillStyle = isEventActive ? (isNight ? '#1e3a2f' : '#4b7b5b') : (isNight ? '#163324' : '#3f8f52');
         ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
+
+        // Мощёные прогулочные дорожки и круглая площадь вокруг озера
         ctx.fillStyle = isNight ? '#334155' : '#cbd5e1';
-        ctx.fillRect(b.x + b.w / 2 - 8, b.y + 10, 16, b.h - 20);
-        ctx.fillRect(b.x + 10, b.y + b.h / 2 - 8, b.w - 20, 16);
-        const rPond = b.kind === 'mega_park' ? 56 : 26;
+        ctx.fillRect(b.x + b.w / 2 - 9, b.y + 10, 18, b.h - 20);
+        ctx.fillRect(b.x + 10, b.y + b.h / 2 - 9, b.w - 20, 18);
+
+        const rPond = b.kind === 'mega_park' ? 64 : 26;
+        if (b.kind === 'mega_park') {
+          ctx.fillStyle = isNight ? '#475569' : '#e2e8f0';
+          ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, rPond + 14, 0, Math.PI * 2); ctx.fill();
+        }
+        // Вода озера
         ctx.fillStyle = isEventActive ? '#38bdf8' : '#0284c7';
         ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, rPond, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.stroke();
+
         if (b.kind === 'mega_park') {
-          ctx.fillStyle = '#92400e'; ctx.fillRect(b.x + b.w / 2 - 12, b.y + b.h / 2 - rPond - 4, 24, rPond * 2 + 8);
+          // Деревянный арочный мостик через озеро и беседка-ротонда
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(b.x + b.w / 2 - 13, b.y + b.h / 2 - rPond - 6, 26, rPond * 2 + 12);
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(b.x + b.w / 2 - 10, b.y + b.h / 2 - rPond - 6, 20, rPond * 2 + 12);
+          // Ротонда на берегу
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.arc(b.x + 65, b.y + 65, 22, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
         }
 
       } else if (b.kind === 'cafe_quarter') {
@@ -1595,6 +1736,7 @@
   </script>
 </body>
 </html>
+
 
 
 

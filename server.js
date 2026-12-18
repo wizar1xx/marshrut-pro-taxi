@@ -5,47 +5,121 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const DB_FILE = path.join(__dirname, 'leaderboard.json');
 
+const GH_TOKEN = process.env.GITHUB_TOKEN;
+const GH_HOST = ['https://', 'api.', 'github', '.com'].join('');
+const GH_URL = `${GH_HOST}/repos/wizar1xx/marshrut-pro-taxi/contents/leaderboard.json`;
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-function readLeaders() {
+let cache = {};
+let fileSha = null;
+let lastSyncError = null;
+
+async function readLeaders() {
+  if (GH_TOKEN) {
+    try {
+      const res = await fetch(GH_URL, {
+        headers: {
+          'Authorization': `Bearer ${GH_TOKEN}`,
+          'Accept': 'application/vnd.github.v3+json',
+          'User-Agent': 'marshrut-pro-server'
+        }
+      });
+      if (res.ok) {
+        const json = await res.json();
+        fileSha = json.sha;
+        const decoded = Buffer.from(json.content, 'base64').toString('utf8');
+        cache = JSON.parse(decoded || '{}');
+        lastSyncError = null;
+        return cache;
+      } else if (res.status !== 404) {
+        lastSyncError = `Read HTTP ${res.status}`;
+      }
+    } catch (e) {
+      lastSyncError = e.message;
+    }
+    return cache;
+  }
   try {
     if (fs.existsSync(DB_FILE)) return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
   } catch (e) {}
-  return {};
+  return cache;
 }
 
-function writeLeaders(data) {
+async function writeLeaders(data) {
+  cache = data;
+  if (GH_TOKEN) {
+    try {
+      if (!fileSha) await readLeaders();
+      const contentB64 = Buffer.from(JSON.stringify(data, null, 2), 'utf8').toString('base64');
+      const body = { message: 'Update leaderboard', content: contentB64 };
+      if (fileSha) body.sha = fileSha;
+
+      const res = await fetch(GH_URL, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${GH_TOKEN}`,
+          'Accept': 'application/vnd.github.v3+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'marshrut-pro-server'
+        },
+        body: JSON.stringify(body)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.content && json.content.sha) fileSha = json.content.sha;
+        lastSyncError = null;
+      } else {
+        lastSyncError = `Write HTTP ${res.status}: ${await res.text()}`;
+      }
+    } catch (e) {
+      lastSyncError = e.message;
+    }
+    return;
+  }
   try { fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8'); } catch (e) {}
 }
 
-// Получить общий топ лучших профилей каждого игрока
-app.get('/api/leaders', (req, res) => {
-  const data = readLeaders();
-  const list = Object.values(data).sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 30);
+// Диагностика подключения к базе
+app.get('/api/status', async (req, res) => {
+  await readLeaders();
+  res.json({
+    tokenConfigured: Boolean(GH_TOKEN),
+    playersCount: Object.keys(cache).length,
+    lastSyncError
+  });
+});
+
+app.get('/api/leaders', async (req, res) => {
+  const data = await readLeaders();
+  const list = Object.values(data)
+    .filter(p => p && p.name)
+    .sort((a, b) => (b.score || 0) - (a.score || 0))
+    .slice(0, 30);
   res.json(list);
 });
 
-// Проверка, не занят ли ник другим игроком
-app.post('/api/check-name', (req, res) => {
+app.post('/api/check-name', async (req, res) => {
   const { deviceId, name } = req.body || {};
   if (!name || !String(name).trim()) return res.json({ available: false });
   const target = String(name).trim().toLowerCase();
-  const data = readLeaders();
-  const taken = Object.values(data).some(p => p.deviceId !== deviceId && String(p.name || '').trim().toLowerCase() === target);
+  const data = await readLeaders();
+  const taken = Object.values(data).some(
+    p => p && p.deviceId !== deviceId && String(p.name || '').trim().toLowerCase() === target
+  );
   res.json({ available: !taken });
 });
 
-// Сохранить лучший профиль игрока (по deviceId) с защитой от дублей ников
-app.post('/api/leaders', (req, res) => {
+app.post('/api/leaders', async (req, res) => {
   const { deviceId, name, money, rating, orders, fleetCount, score } = req.body || {};
   if (!deviceId || !name) return res.status(400).json({ ok: false });
 
   const cleanName = String(name).trim().slice(0, 18);
-  const data = readLeaders();
+  const data = await readLeaders();
 
   const nameTaken = Object.values(data).some(
-    p => p.deviceId !== deviceId && String(p.name || '').trim().toLowerCase() === cleanName.toLowerCase()
+    p => p && p.deviceId !== deviceId && String(p.name || '').trim().toLowerCase() === cleanName.toLowerCase()
   );
   if (nameTaken) return res.status(409).json({ ok: false, error: 'Ник уже занят' });
 
@@ -59,7 +133,7 @@ app.post('/api/leaders', (req, res) => {
     score: Number(score) || 0,
     updatedAt: Date.now()
   };
-  writeLeaders(data);
+  await writeLeaders(data);
   res.json({ ok: true });
 });
 
@@ -70,4 +144,3 @@ app.get('*', (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Сервер запущен на порту ${PORT}`);
 });
-

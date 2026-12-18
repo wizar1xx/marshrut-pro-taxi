@@ -1,13 +1,12 @@
-{
+﻿{
   "name": "marshrut-pro-taxi",
   "version": "1.0.0",
-  "description": "Симулятор такси Маршрут Про",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "express": "^4.18.2",
-    "ws": "^8.23.3"
+    "ws": "^8.18.0"
   }
 }

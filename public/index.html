@@ -1932,6 +1932,22 @@
         ctx.restore();
       }
 
+      for (const od of onlineDrivers) {
+        if (od.targetX !== undefined) {
+          od.x += (od.targetX - od.x) * 0.25;
+          od.y += (od.targetY - od.y) * 0.25;
+        }
+        const oc = CARS_DB[od.carId] || CARS_DB.econom;
+        drawCarModel(od.x, od.y, od.angle, oc.body, oc.roof, oc.stripe, isNight, false);
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.beginPath(); ctx.roundRect(od.x - 54, od.y - 36, 108, 20, 8); ctx.fill();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(od.name, od.x, od.y - 22);
+        ctx.restore();
+      }
+
       const ac = CARS_DB[save.active];
       if (save.active === 'elite') {
         ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.angle);
@@ -2013,6 +2029,7 @@
   </script>
 </body>
 </html>
+
 
 
 

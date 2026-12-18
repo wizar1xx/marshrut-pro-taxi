@@ -210,7 +210,7 @@
     <div class="hud-col">
       <div class="hud-row">
         <div class="pill online">● На линии</div>
-        <div class="pill light" id="driver-badge"><span class="dot-y"></span> Водитель</div><div class="pill" id="league-pill" style="background:#334155;border-color:#facc15;">🥉 Бронза</div><div class="pill" id="online-pill" style="background:#0f172a;border-color:#28cd41;">🟢 1 в сети</div>
+        <div class="pill light" id="driver-badge"><span class="dot-y"></span> Водитель</div><div class="pill" id="league-pill" style="background:#334155;border-color:#facc15;">🥉 Бронза</div><div class="pill btn" id="online-pill" style="background:#0f172a;border-color:#28cd41;" title="Список игроков онлайн">🟢 1 в сети</div>
         <div class="pill" id="money-pill">0 ₽</div>
         <div class="pill" id="rating-pill">★ 5.00</div>
         <div class="pill quest" id="quest-pill">🏆 Ивент: 0/5</div>
@@ -291,6 +291,16 @@
     </div>
 
     <div class="controls-hint">WASD / Стрелки — езда • Shift — Нитро • H — Гудок • Нажмите на карту для зума</div>
+  </div>
+
+  <div class="modal-bg" id="online-modal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3>🟢 Водители на линии</h3>
+        <button onclick="document.getElementById('online-modal').style.display='none'" style="border:none;background:none;font-size:20px;cursor:pointer;">✕</button>
+      </div>
+      <div id="online-list"></div>
+    </div>
   </div>
 
   <div class="modal-bg" id="chat-modal">
@@ -1207,6 +1217,41 @@
     document.getElementById('chat-send-btn').onclick = () => sendChatMsg();
     document.getElementById('chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatMsg(); };
 
+        function getDistrictName(x, y) {
+      const gx = Math.floor(x / BLOCK), gy = Math.floor(y / BLOCK);
+      if (gx >= 13 && gx <= 16 && gy >= 1 && gy <= 5) return '✈️ Аэропорт';
+      if (gx >= 1 && gx <= 3 && gy >= 1 && gy <= 4) return '🏟️ Стадион «Арена»';
+      if (gx >= 1 && gx <= 3 && gy >= 9 && gy <= 13) return '🎡 Парк Аттракционов';
+      if (gx >= 14 && gx <= 17 && gy >= 11 && gy <= 15) return '🏭 Грузовой Порт';
+      if (gy >= 14) return '🌊 Южная Набережная';
+      if (gx >= 8 && gx <= 10 && gy >= 6 && gy <= 10) return '🏙️ Сити-Плаза';
+      if (gx >= 3 && gx <= 5 && gy >= 4 && gy <= 8) return '🌳 Центральный Парк';
+      return '🏘️ Городские кварталы';
+    }
+
+    function getDirectionArrow(dx, dy) {
+      const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+      if (ang >= -22.5 && ang < 22.5) return '➡️ Восток';
+      if (ang >= 22.5 && ang < 67.5) return '↘️ Юго-Восток';
+      if (ang >= 67.5 && ang < 112.5) return '⬇️ Юг';
+      if (ang >= 112.5 && ang < 157.5) return '↙️ Юго-Запад';
+      if (ang >= 157.5 || ang < -157.5) return '⬅️ Запад';
+      if (ang >= -157.5 && ang < -112.5) return '↖️ Северо-Запад';
+      if (ang >= -112.5 && ang < -67.5) return '⬆️ Север';
+      return '↗️ Северо-Восток';
+    }
+
+    document.getElementById('online-pill').onclick = () => {
+      const box = document.getElementById('online-list');
+      let items = '<div class="car-item" style="border-color:#28cd41;"><div><b>👤 ' + save.name + ' (Вы)</b><div style="font-size:12px;color:#64748b;">' + getDistrictName(car.x, car.y) + '</div></div><b style="color:#16a34a;">На линии</b></div>';
+      for (const od of onlineDrivers) {
+        const dist = Math.round(Math.hypot(od.x - car.x, od.y - car.y));
+        const dir = getDirectionArrow(od.x - car.x, od.y - car.y);
+        items += '<div class="car-item"><div><b>🚖 ' + od.name + '</b><div style="font-size:12px;color:#64748b;">' + getDistrictName(od.x, od.y) + ' • ' + dir + '</div></div><b>' + dist + ' м</b></div>';
+      }
+      box.innerHTML = items;
+      document.getElementById('online-modal').style.display = 'flex';
+    };
     document.getElementById('chat-btn').onclick = () => {
       document.getElementById('chat-modal').style.display = 'flex';
     };
@@ -2070,6 +2115,7 @@
   </script>
 </body>
 </html>
+
 
 
 

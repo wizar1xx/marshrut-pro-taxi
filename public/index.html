@@ -1051,13 +1051,13 @@
     }
 
     // Горячие зоны повышенного спроса (КЭФ x1.8)
-    const HOT_SPOTS = [
+    const HOT_SPOTS = new Array(
       { x: 14.5 * BLOCK, y: 3.5 * BLOCK, name: 'Аэропорт' },
       { x: 9 * BLOCK, y: 8 * BLOCK, name: 'Сити-Плаза' },
       { x: 2 * BLOCK, y: 2 * BLOCK, name: 'Стадион' },
       { x: 8 * BLOCK, y: 14.5 * BLOCK, name: 'Набережная' },
       { x: 15 * BLOCK, y: 13 * BLOCK, name: 'Грузовой Порт' }
-    ];
+    );
     let activeHotZone = HOT_SPOTS[0];
     setInterval(() => {
       activeHotZone = HOT_SPOTS[Math.floor(Math.random() * HOT_SPOTS.length)];
@@ -1943,6 +1943,7 @@
   </script>
 </body>
 </html>
+
 
 
 

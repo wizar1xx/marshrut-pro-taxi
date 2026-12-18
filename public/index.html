@@ -767,6 +767,7 @@
     [[4, 2], [6, 3], [11, 5], [16, 8], [4, 12], [12, 13]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'fuel', label: '⛽ АЗС (150 ₽)' }));
     [[5, 4], [10, 4], [7, 10], [13, 11], [4, 14]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'repair', label: '🔧 СТО Ремонт (200 ₽)' }));
     const speedCameras = [[4, 4], [6, 7], [11, 6], [13, 10], [7, 13]].map(([gx, gy]) => ({ x: gx * BLOCK + 130, y: gy * BLOCK, cooldown: 0 }));
+    [[6, 5], [11, 11], [4, 9]].forEach(([gx, gy]) => services.push({ x: gx * BLOCK, y: gy * BLOCK, type: 'wash', label: '🚿 Автомойка (100 ₽)' }));
 
     function drawCarModel(x, y, angle, bodyColor, roofColor, hasTaxiSign, headlightsOn, isPlow = false) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
@@ -1119,7 +1120,7 @@
     document.getElementById('service-banner').onclick = () => {
       if (!nearService) return;
       if (nearService.type === 'fuel' && save.money >= 150) { save.money -= 150; save.fuel = 100; showToast('Бак заправлен на 100%!'); }
-      else if (nearService.type === 'repair' && save.money >= 200) { save.money -= 200; save.hp = 100; showToast('Машина отремонтирована!'); }
+      else if (nearService.type === 'repair' && save.money >= 200) { save.money -= 200; save.hp = 100; showToast('Машина отремонтирована!'); } else if (nearService.type === 'wash' && save.money >= 100) { save.money -= 100; save.dirt = 0; showToast('🚿 Машина сияет чистотой! +50 ₽ к чаевым за заказы'); }
       else showToast('Недостаточно средств');
       persist(); updateHUD();
     };
@@ -1162,7 +1163,7 @@
 
       const ac = CARS_DB[save.active];
       const nitro = (keys['ShiftLeft'] || keys['ShiftRight']) && save.fuel > 5 && save.hp > 15;
-      const topSpeed = (save.fuel <= 0 || save.hp <= 10) ? 1.5 : (nitro ? ac.maxSpeed * 1.25 : ac.maxSpeed);
+      const tuneSpd = (save.tune && save.tune.speed) ? 1.18 : 1.0; const topSpeed = (save.fuel <= 0 || save.hp <= 10) ? 1.5 : (nitro ? ac.maxSpeed * 1.25 * tuneSpd : ac.maxSpeed * tuneSpd);
 
       if (keys['KeyW'] || keys['ArrowUp']) car.speed += (topSpeed - car.speed) * 0.04;
       else if (keys['KeyS'] || keys['ArrowDown']) car.speed += (-2.0 - car.speed) * 0.055;
@@ -1180,7 +1181,7 @@
       if (Math.abs(car.speed) > 0.12) {
         const dir = car.speed > 0 ? 1 : -1;
         car.angle += car.steer * dir * Math.min(1, Math.abs(car.speed) / 2.0);
-        save.fuel = Math.max(0, save.fuel - (nitro ? 0.022 : 0.007));
+        const ecoMult = (save.tune && save.tune.eco) ? 0.65 : 1.0; save.fuel = Math.max(0, save.fuel - (nitro ? 0.022 : 0.007) * ecoMult); save.dirt = Math.min(100, (save.dirt || 0) + 0.015);
         updateHUD();
       }
       const kmh = Math.round(Math.abs(car.speed) * 16);
@@ -1206,7 +1207,7 @@
         }
       }
       if (!hit && nx > 20 && nx < WORLD_SIZE - 20 && ny > 20 && ny < WORLD_SIZE - 20) { car.x = nx; car.y = ny; }
-      else { if (Math.abs(car.speed) > 2) { save.hp = Math.max(0, save.hp - 3); if (currentOrder) currentOrder.crashed = true; cleanStreak = 0; document.getElementById('combo-pill').innerText = '🔥 Серия: ×1.0'; updateHUD(); } car.speed = -car.speed * 0.4;  }
+      else { if (Math.abs(car.speed) > 2) { save.hp = Math.max(0, save.hp - ((save.tune && save.tune.armor) ? 1.5 : 3)); if (currentOrder) currentOrder.crashed = true; cleanStreak = 0; document.getElementById('combo-pill').innerText = '🔥 Серия: ×1.0'; updateHUD(); } car.speed = -car.speed * 0.4;  }
 
       if (cfg.fines) {
         for (const tl of trafficLights) {
@@ -1241,7 +1242,7 @@
         lowEl.style.display = 'none';
       }
       const sb = document.getElementById('service-banner');
-      if (nearService && ((nearService.type === 'fuel' && save.fuel < 95) || (nearService.type === 'repair' && save.hp < 95))) {
+      if (nearService && ((nearService.type === 'fuel' && save.fuel < 95) || (nearService.type === 'repair' && save.hp < 95) || (nearService.type === 'wash' && (save.dirt || 0) > 25))) {
         sb.style.display = 'block'; sb.innerText = `Нажмите сюда: ${nearService.label}`;
       } else sb.style.display = 'none';
 
@@ -1270,7 +1271,7 @@
         }
         if (!stop) { if (bot.horiz) bot.x = (bot.x + bot.speed) % WORLD_SIZE; else bot.y = (bot.y + bot.speed) % WORLD_SIZE; }
         if (Math.hypot(car.x - bot.x, car.y - bot.y) < 32 && Math.abs(car.speed) > 1.4) {
-          car.speed = -1.6; save.hp = Math.max(0, save.hp - 5); if (currentOrder) currentOrder.crashed = true; cleanStreak = 0; document.getElementById('combo-pill').innerText = '🔥 Серия: ×1.0'; save.rating = Math.max(1.0, +(save.rating - 0.05).toFixed(2));
+          car.speed = -1.6; save.hp = Math.max(0, save.hp - ((save.tune && save.tune.armor) ? 2.5 : 5)); if (currentOrder) currentOrder.crashed = true; cleanStreak = 0; document.getElementById('combo-pill').innerText = '🔥 Серия: ×1.0'; save.rating = Math.max(1.0, +(save.rating - 0.05).toFixed(2));
           persist(); updateHUD(); showToast('ДТП на зимней дороге! Снижен рейтинг');
         }
       }
@@ -1288,7 +1289,7 @@
           if (currentOrder.wish.id === 'radio' && radioOn) tipEarned = currentOrder.wish.tip;
         }
         const streakMult = Math.min(1.5, +(1 + cleanStreak * 0.1).toFixed(1));
-        const totalEarned = Math.round((currentOrder.price + tipEarned) * streakMult);
+        const cleanBonus = ((save.dirt || 0) < 35) ? 50 : 0; const totalEarned = Math.round((currentOrder.price + tipEarned + cleanBonus) * streakMult);
         cleanStreak++;
         document.getElementById('combo-pill').innerText = `🔥 Серия: ×${Math.min(1.5, +(1 + cleanStreak * 0.1).toFixed(1)).toFixed(1)}`;
         save.rating = Math.min(5.0, +(save.rating + 0.02).toFixed(2));
@@ -1749,12 +1750,12 @@
         ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cam.x, cam.y - 39, 3.5, 0, Math.PI * 2); ctx.fill();
       }
       for (const s of services) {
-        ctx.fillStyle = s.type === 'fuel' ? 'rgba(40,205,65,0.28)' : 'rgba(0,122,255,0.28)';
+        ctx.fillStyle = s.type === 'fuel' ? 'rgba(40,205,65,0.28)' : (s.type === 'wash' ? 'rgba(56,189,248,0.28)' : 'rgba(0,122,255,0.28)');
         ctx.beginPath(); ctx.arc(s.x, s.y, 46, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = s.type === 'fuel' ? '#28cd41' : '#007aff';
+        ctx.fillStyle = s.type === 'fuel' ? '#28cd41' : (s.type === 'wash' ? '#0ea5e9' : '#007aff');
         ctx.beginPath(); ctx.roundRect(s.x - 16, s.y - 16, 32, 32, 8); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.font = '15px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(s.type === 'fuel' ? '⛽' : '🔧', s.x, s.y + 5);
+        ctx.fillText(s.type === 'fuel' ? '⛽' : (s.type === 'wash' ? '🚿' : '🔧'), s.x, s.y + 5);
       }
 
       const target = state === 'PICKUP' ? pointA : (state === 'DROPOFF' ? pointB : null);
@@ -1874,6 +1875,8 @@
   </script>
 </body>
 </html>
+
+
 
 
 

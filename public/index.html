@@ -1407,6 +1407,170 @@
         persist(); updateHUD(); checkAwards(); startSearching();
       }
     }
+        function update() {
+      if (cfg.snow && isEventActive) {
+        for (const sf of snowflakes) {
+          sf.y += sf.vy; sf.x += sf.vx;
+          if (sf.y > window.innerHeight) { sf.y = -5; sf.x = Math.random() * window.innerWidth; }
+          if (sf.x < 0) sf.x = window.innerWidth; if (sf.x > window.innerWidth) sf.x = 0;
+        }
+      }
+      if (!gameStarted) return;
+
+      for (const p of pedestrians) p.pos = (p.pos + p.speed) % ((p.bw + p.bh) * 2);
+      dashOffset = (dashOffset - 1.5) % 36;
+
+      const ac = CARS_DB[save.active];
+      const nitro = (keys['ShiftLeft'] || keys['ShiftRight']) && save.fuel > 5 && save.hp > 15;
+      const tuneSpd = (save.tune && save.tune.speed) ? 1.18 : 1.0;
+      const topSpeed = (save.fuel <= 0 || save.hp <= 10) ? 1.5 : (nitro ? ac.maxSpeed * 1.25 * tuneSpd : ac.maxSpeed * tuneSpd);
+
+      if (keys['KeyW'] || keys['ArrowUp']) { cruiseOn = false; car.speed += (topSpeed - car.speed) * 0.04; }
+      else if (cruiseOn && save.fuel > 0 && save.hp > 10) { car.speed += (5.0 - car.speed) * 0.05; }
+      else if (keys['KeyS'] || keys['ArrowDown']) { cruiseOn = false; car.speed += (-2.0 - car.speed) * 0.055; }
+      else car.speed *= 0.968;
+
+      sfxTick++;
+      if (keys['Space']) { cruiseOn = false; car.speed *= 0.9; if (Math.abs(car.speed) > 1.8 && sfxTick % 10 === 0) playSfx('brake'); }
+      if (nitro && sfxTick % 14 === 0) playSfx('nitro');
+
+      let targetSteer = 0;
+      const steerSens = cfg.steer / 1000;
+      if (keys['KeyA'] || keys['ArrowLeft']) targetSteer = -steerSens;
+      if (keys['KeyD'] || keys['ArrowRight']) targetSteer = steerSens;
+      car.steer += (targetSteer - car.steer) * 0.14;
+
+      if (Math.abs(car.speed) > 0.12) {
+        const dir = car.speed > 0 ? 1 : -1;
+        car.angle += car.steer * dir * Math.min(1, Math.abs(car.speed) / 2.0);
+        const ecoMult = (save.tune && save.tune.eco) ? 0.65 : 1.0;
+        save.fuel = Math.max(0, save.fuel - (nitro ? 0.022 : 0.007) * ecoMult);
+        save.dirt = Math.min(100, (save.dirt || 0) + 0.015);
+        updateHUD();
+      }
+      const kmh = Math.round(Math.abs(car.speed) * 16);
+      document.getElementById('speed-val').innerText = kmh;
+      for (const cam of speedCameras) {
+        if (cam.cooldown > 0) cam.cooldown--;
+        if (cfg.fines && cam.cooldown === 0 && kmh > 92 && Math.hypot(car.x - cam.x, car.y - cam.y) < 55) {
+          cam.cooldown = 300;
+          save.money = Math.max(0, save.money - 150);
+          persist(); updateHUD();
+          playSfx('fine'); showToast('📸 Камера скорости (>90 км/ч)! Штраф 150 ₽');
+        }
+      }
+
+      const nx = car.x + Math.cos(car.angle) * car.speed, ny = car.y + Math.sin(car.angle) * car.speed;
+      let hit = false;
+      for (const b of blocks) {
+        const pad = b.kind === 'sea_water' ? 40 : 12;
+        if (nx > b.x - pad && nx < b.x + b.w + pad && ny > b.y - pad && ny < b.y + b.h + pad) { hit = true; break; }
+      }
+      if (!hit && nx > 20 && nx < WORLD_SIZE - 20 && ny > 20 && ny < WORLD_SIZE - 20) { car.x = nx; car.y = ny; }
+      else {
+        if (Math.abs(car.speed) > 2) { save.hp = Math.max(0, save.hp - ((save.tune && save.tune.armor) ? 1.5 : 3)); updateHUD(); }
+        car.speed = -car.speed * 0.4;
+      }
+
+      if (cfg.fines) {
+        for (const tl of trafficLights) {
+          if (Math.hypot(car.x - tl.x, car.y - tl.y) < 34 && Math.abs(car.speed) > 2.2 && tl.fineCooldown === 0) {
+            const movingHoriz = Math.abs(Math.cos(car.angle)) > Math.abs(Math.sin(car.angle));
+            const horizRed = tl.phase >= 7;
+            if ((movingHoriz && horizRed) || (!movingHoriz && !horizRed)) {
+              tl.fineCooldown = 5; save.money = Math.max(0, save.money - 100);
+              save.rating = Math.max(1.0, +(save.rating - 0.04).toFixed(2));
+              persist(); updateHUD(); playSfx('fine'); showToast('🚦 Проезд на красный! Штраф 100 ₽');
+            }
+          }
+        }
+      }
+
+      const lowEl = document.getElementById('low-alert');
+      if (lowEl) {
+        if (save.fuel < 35 || save.hp < 40) {
+          const needType = save.fuel < 35 ? 'fuel' : 'repair';
+          let best = null, bestD = 99999;
+          for (const s of services) {
+            if (s.type === needType) {
+              const d = Math.hypot(car.x - s.x, car.y - s.y);
+              if (d < bestD) { bestD = d; best = s; }
+            }
+          }
+          if (best) { lowEl.style.display = 'flex'; lowEl.innerText = `${needType === 'fuel' ? '⛽ АЗС' : '🔧 СТО'}: ${Math.round(bestD * 1.1)} м`; }
+        } else lowEl.style.display = 'none';
+      }
+
+      nearService = services.find(s => Math.hypot(car.x - s.x, car.y - s.y) < 58);
+      const sb = document.getElementById('service-banner');
+      if (nearService && ((nearService.type === 'fuel' && save.fuel < 95) || (nearService.type === 'repair' && save.hp < 95) || (nearService.type === 'wash' && (save.dirt || 0) > 25))) {
+        sb.style.display = 'block'; sb.innerText = `Нажмите сюда: ${nearService.label}`;
+      } else sb.style.display = 'none';
+
+      const sosBtn = document.getElementById('sos-banner');
+      if (sosBtn) sosBtn.style.display = ((save.fuel < 10 || save.hp < 15) && sb.style.display === 'none') ? 'block' : 'none';
+      for (let i = 0; i < bots.length; i++) {
+        const bot = bots[i]; let stop = false;
+        for (const tl of trafficLights) {
+          const d = Math.hypot(bot.x - tl.x, bot.y - tl.y);
+          if (d > 42 && d < 85) {
+            if (bot.horiz && tl.phase >= 6 && bot.x < tl.x) stop = true;
+            if (!bot.horiz && (tl.phase < 7 || tl.phase === 13) && bot.y < tl.y) stop = true;
+          }
+        }
+        const safeGap = bot.isBus ? 115 : 85;
+        for (let j = 0; j < bots.length; j++) {
+          if (i === j) continue; const other = bots[j];
+          const gap = safeGap + (other.isBus ? 25 : 0);
+          if (bot.horiz && other.horiz && Math.abs(bot.y - other.y) < 12 && other.x > bot.x && other.x - bot.x < gap) stop = true;
+          if (!bot.horiz && !other.horiz && Math.abs(bot.x - other.x) < 12 && other.y > bot.y && other.y - bot.y < gap) stop = true;
+        }
+        if (!stop) {
+          const bxNext = bot.horiz ? (bot.x + bot.speed) % bot.maxPos : bot.x;
+          const byNext = bot.horiz ? bot.y : (bot.y + bot.speed) % bot.maxPos;
+          let hitB = false;
+          for (const b of blocks) if (bxNext > b.x - 18 && bxNext < b.x + b.w + 18 && byNext > b.y - 18 && byNext < b.y + b.h + 18) { hitB = true; break; }
+          if (!hitB) { bot.x = bxNext; bot.y = byNext; }
+          else if (bot.horiz) { bot.y = openHorizLines[i % openHorizLines.length] * BLOCK + 18; bot.x = 40; }
+          else { bot.x = openVertLines[i % openVertLines.length] * BLOCK + 18; bot.y = 40; }
+        }
+        if (Math.hypot(car.x - bot.x, car.y - bot.y) < 32 && Math.abs(car.speed) > 1.4) {
+          car.speed = -1.6; save.hp = Math.max(0, save.hp - ((save.tune && save.tune.armor) ? 2.5 : 5));
+          save.rating = Math.max(1.0, +(save.rating - 0.05).toFixed(2));
+          if (currentOrder) currentOrder.crashed = true;
+          cleanStreak = 0; document.getElementById('combo-pill').innerText = '🔥 Серия: ×1.0';
+          persist(); updateHUD(); showToast('ДТП на дороге! Снижен рейтинг');
+        }
+      }
+
+      if (state === 'PICKUP' && Math.hypot(car.x - pointA.x, car.y - pointA.y) < 46 && Math.abs(car.speed) < 2.2) {
+        state = 'DROPOFF'; timeLeft += 20;
+        document.getElementById('nav-target-txt').innerText = `В пути: ${pointB.name}`;
+        document.getElementById('action-btn').innerText = 'Пассажир в салоне! Везите к точке Б';
+        playSfx('door'); showToast('Пассажир сел в авто');
+      } else if (state === 'DROPOFF' && Math.hypot(car.x - pointB.x, car.y - pointB.y) < 46 && Math.abs(car.speed) < 2.2) {
+        let tipEarned = 0;
+        if (currentOrder.wish) {
+          if (currentOrder.wish.id === 'fast' && timeLeft >= 12) tipEarned = currentOrder.wish.tip;
+          if (currentOrder.wish.id === 'safe' && !currentOrder.crashed) tipEarned = currentOrder.wish.tip;
+          if (currentOrder.wish.id === 'radio' && radioOn) tipEarned = currentOrder.wish.tip;
+        }
+        const streakMult = Math.min(1.5, +(1 + cleanStreak * 0.1).toFixed(1));
+        const cleanBonus = ((save.dirt || 0) < 35) ? 50 : 0;
+        const totalEarned = Math.round((currentOrder.price + tipEarned + cleanBonus) * streakMult);
+        cleanStreak++;
+        document.getElementById('combo-pill').innerText = `🔥 Серия: ×${Math.min(1.5, +(1 + cleanStreak * 0.1).toFixed(1)).toFixed(1)}`;
+        save.rating = Math.min(5.0, +(save.rating + 0.02).toFixed(2));
+        save.history.push({ tariff: currentOrder.tariff, price: totalEarned, from: currentOrder.a.name, to: currentOrder.b.name });
+        save.money += totalEarned;
+        playSfx('door'); setTimeout(() => playSfx('coin'), 150);
+        if (isEventActive) save.quest = (save.quest || 0) + 1;
+        if (isEventActive && save.quest >= 5) { save.quest = 0; save.money += 1000; showToast('🏆 Цель ивента выполнена! Бонус +1000 ₽!'); }
+        else showToast(`✅ Заказ выполнен! +${totalEarned} ₽`);
+        persist(); updateHUD(); checkAwards(); startSearching();
+      }
+    }
+
     function drawTrafficBox(x, y, stateIndex) {
       ctx.fillStyle = '#141518'; ctx.beginPath(); ctx.roundRect(x - 7, y - 18, 14, 36, 4); ctx.fill();
       ctx.strokeStyle = '#333'; ctx.lineWidth = 1; ctx.stroke();
@@ -2029,6 +2193,8 @@
   </script>
 </body>
 </html>
+
+
 
 
 

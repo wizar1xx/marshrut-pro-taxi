@@ -927,7 +927,7 @@
       document.getElementById('order-tariff').style.color = isVip ? '#fff' : '#18181b';
       document.getElementById('order-dist').innerText = `~${currentOrder.km} км`;
       const sTag = document.getElementById('surge-tag');
-      sTag.style.display = 'inline-block'; sTag.innerText = inHotZone ? 🔥 КЭФ × : (isNight ? 🌙 × : ⚡ ×);
+      sTag.style.display = 'inline-block'; sTag.innerText = (inHotZone ? 'КЭФ x' : (isNight ? 'Ночь x' : 'Тариф x')) + surge;
       document.getElementById('order-price').innerText = `+${currentOrder.price} ₽`;
       document.getElementById('txt-a').innerText = `Откуда: ${a.name}`;
       document.getElementById('txt-b').innerText = `Куда: ${b.name}`;
@@ -1043,14 +1043,13 @@
 
         function getDriverLeague(p) {
       const sc = calcCareerScore(p);
-      if (sc >= 30000) return { title: '👑 Легенда', color: '#eab308', bonus: 1.2 };
-      if (sc >= 15000) return { title: '💎 Платина', color: '#38bdf8', bonus: 1.12 };
-      if (sc >= 6000)  return { title: '🥇 Золото', color: '#facc15', bonus: 1.07 };
-      if (sc >= 2000)  return { title: '🥈 Серебро', color: '#cbd5e1', bonus: 1.03 };
-      return { title: '🥉 Бронза', color: '#d97706', bonus: 1.0 };
+      if (sc >= 30000) return { title: 'Легенда', color: '#eab308', bonus: 1.2 };
+      if (sc >= 15000) return { title: 'Платина', color: '#38bdf8', bonus: 1.12 };
+      if (sc >= 6000)  return { title: 'Золото', color: '#facc15', bonus: 1.07 };
+      if (sc >= 2000)  return { title: 'Серебро', color: '#cbd5e1', bonus: 1.03 };
+      return { title: 'Бронза', color: '#d97706', bonus: 1.0 };
     }
 
-    // Горячие зоны повышенного спроса (КЭФ x1.8)
     const HOT_SPOTS = new Array(
       { x: 14.5 * BLOCK, y: 3.5 * BLOCK, name: 'Аэропорт' },
       { x: 9 * BLOCK, y: 8 * BLOCK, name: 'Сити-Плаза' },
@@ -1061,11 +1060,10 @@
     let activeHotZone = HOT_SPOTS[0];
     setInterval(() => {
       activeHotZone = HOT_SPOTS[Math.floor(Math.random() * HOT_SPOTS.length)];
-      if (gameStarted) showToast(`🔥 Горячий спрос ×1.8 в районе: ${activeHotZone.name}!`);
+      if (gameStarted) showToast('Горячий спрос x1.8 в районе: ' + activeHotZone.name);
     }, 45000);
 
-    // Живые игроки в онлайне
-    let onlineDrivers = [];
+    let onlineDrivers = new Array();
     setInterval(async () => {
       if (!gameStarted || !db || !save) return;
       try {
@@ -1085,12 +1083,13 @@
         });
         if (res.ok) {
           const data = await res.json();
-          onlineDrivers = data.drivers || [];
+          onlineDrivers = data.drivers || new Array();
           const op = document.getElementById('online-pill');
-          if (op) op.innerText = `🟢 ${data.onlineCount || 1} в сети`;
+          if (op) op.innerText = 'В сети: ' + (data.onlineCount || 1);
         }
       } catch (e) {}
     }, 1500);
+
     function calcCareerScore(p) {
       const fl = p.fleet ? ((p.fleet.solaris || 0) + (p.fleet.k5 || 0) + (p.fleet.merc || 0)) : 0;
       const ord = (p.history || []).length;
@@ -1943,6 +1942,8 @@
   </script>
 </body>
 </html>
+
+
 
 
 

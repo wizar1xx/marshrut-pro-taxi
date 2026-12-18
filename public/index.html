@@ -1158,33 +1158,42 @@
     }
     document.getElementById('speedo-btn').onclick = toggleCruise;
 
+    function renderChatList(msgs) {
+      const box = document.getElementById('chat-box');
+      if (!box) return;
+      box.innerHTML = (!msgs || msgs.length === 0)
+        ? '<div style="color:#94a3b8;text-align:center;margin-top:60px;">Эфир пуст. Напишите первым!</div>'
+        : msgs.map(m => '<div style="margin-bottom:6px;padding:6px 10px;background:#fff;border-radius:10px;border:1px solid #e2e8f0;"><b>' + m.name + '</b> <span style="font-size:10px;color:#94a3b8;">' + m.time + '</span><div style="color:#1e293b;">' + m.text + '</div></div>').join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
     window.sendChatMsg = async (customText) => {
       const inp = document.getElementById('chat-input');
-      const txt = customText || inp.value.trim();
+      const txt = customText || (inp ? inp.value.trim() : '');
       if (!txt) return;
-      if (!customText) inp.value = '';
+      if (!customText && inp) inp.value = '';
       try {
-        await fetch('/api/chat', {
+        const res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: save.name, text: txt })
         });
-        loadChatMessages();
+        if (res.ok) {
+          const data = await res.json();
+          if (data.messages) renderChatList(data.messages);
+          else loadChatMessages();
+        }
       } catch (e) {}
     };
     document.getElementById('chat-send-btn').onclick = () => sendChatMsg();
+    document.getElementById('chat-input').onkeydown = (e) => { if (e.key === 'Enter') sendChatMsg(); };
 
     async function loadChatMessages() {
       try {
         const res = await fetch('/api/chat');
         if (!res.ok) return;
         const msgs = await res.json();
-        const box = document.getElementById('chat-box');
-        if (!box) return;
-        box.innerHTML = msgs.length === 0
-          ? '<div style="color:#94a3b8;text-align:center;margin-top:60px;">Эфир пуст. Напишите первым!</div>'
-          : msgs.map(m => `<div style="margin-bottom:6px;padding:6px 10px;background:#fff;border-radius:10px;"><b>${m.name}</b> <span style="font-size:10px;color:#94a3b8;">${m.time}</span><div style="color:#1e293b;">${m.text}</div></div>`).join('');
-        box.scrollTop = box.scrollHeight;
+        renderChatList(msgs);
       } catch (e) {}
     }
 
@@ -1192,6 +1201,10 @@
       loadChatMessages();
       document.getElementById('chat-modal').style.display = 'flex';
     };
+    setInterval(() => {
+      const cm = document.getElementById('chat-modal');
+      if (cm && cm.style.display === 'flex') loadChatMessages();
+    }, 1500);
     function calcCareerScore(p) {
       const fl = p.fleet ? ((p.fleet.solaris || 0) + (p.fleet.k5 || 0) + (p.fleet.merc || 0)) : 0;
       const ord = (p.history || []).length;
@@ -2051,6 +2064,7 @@
   </script>
 </body>
 </html>
+
 
 
 

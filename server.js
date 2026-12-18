@@ -15,6 +15,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 let cache = {};
 let fileSha = null;
 let lastSyncError = null;
+const activeDrivers = {};
+const chatMessages = [];
 
 async function readLeaders() {
   if (GH_TOKEN) {
@@ -71,7 +73,7 @@ async function writeLeaders(data) {
         if (json.content && json.content.sha) fileSha = json.content.sha;
         lastSyncError = null;
       } else {
-        lastSyncError = `Write HTTP ${res.status}: ${await res.text()}`;
+        lastSyncError = `Write HTTP ${res.status}`;
       }
     } catch (e) {
       lastSyncError = e.message;
@@ -81,12 +83,13 @@ async function writeLeaders(data) {
   try { fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8'); } catch (e) {}
 }
 
-// Диагностика подключения к базе
 app.get('/api/status', async (req, res) => {
   await readLeaders();
   res.json({
     tokenConfigured: Boolean(GH_TOKEN),
     playersCount: Object.keys(cache).length,
+    onlineCount: Object.keys(activeDrivers).length,
+    chatCount: chatMessages.length,
     lastSyncError
   });
 });
@@ -137,15 +140,13 @@ app.post('/api/leaders', async (req, res) => {
   res.json({ ok: true });
 });
 
-const activeDrivers = {};
-
-// Обмен координатами живых игроков в реальном времени
+// Живой мультиплеер (координаты игроков)
 app.post('/api/online', (req, res) => {
-  const { deviceId, name, x, y, angle, carId, league, isEvent } = req.body || {};
+  const { deviceId, name, x, y, angle, carId, league } = req.body || {};
   const now = Date.now();
   if (deviceId && name) {
     activeDrivers[deviceId] = {
-      deviceId,
+      deviceId: String(deviceId),
       name: String(name).slice(0, 18),
       x: Number(x) || 900,
       y: Number(y) || 900,
@@ -155,19 +156,17 @@ app.post('/api/online', (req, res) => {
       updatedAt: now
     };
   }
-  // Удаляем тех, кто не выходил на связь больше 10 секунд
   for (const id of Object.keys(activeDrivers)) {
-    if (now - activeDrivers[id].updatedAt > 10000) delete activeDrivers[id];
+    if (now - activeDrivers[id].updatedAt > 25000) delete activeDrivers[id];
   }
-  const others = Object.values(activeDrivers).filter(d => d.deviceId !== deviceId);
-  res.json({ drivers: others, onlineCount: Object.keys(activeDrivers).length });
+  const all = Object.values(activeDrivers);
+  const others = all.filter(d => d.deviceId !== String(deviceId));
+  res.json({ drivers: others, onlineCount: all.length });
 });
 
-const chatMessages = [];
-
-// Онлайн-рация таксистов (обмен сообщениями)
+// Онлайн-рация (чат)
 app.get('/api/chat', (req, res) => {
-  res.json(chatMessages.slice(-20));
+  res.json(chatMessages.slice(-25));
 });
 
 app.post('/api/chat', (req, res) => {
@@ -179,10 +178,11 @@ app.post('/api/chat', (req, res) => {
     text: String(text).trim().slice(0, 80),
     time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
   });
-  if (chatMessages.length > 40) chatMessages.shift();
-  res.json({ ok: true });
+  if (chatMessages.length > 50) chatMessages.shift();
+  res.json({ ok: true, messages: chatMessages.slice(-25) });
 });
 
+// Fallback строго в самом конце!
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
@@ -190,5 +190,3 @@ app.get('*', (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Сервер запущен на порту ${PORT}`);
 });
-
-

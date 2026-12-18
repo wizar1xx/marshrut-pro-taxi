@@ -145,7 +145,7 @@
       </div>
       <div class="hud-row">
         <div class="nav-banner" id="nav-banner">
-          <span style="font-size:20px;">⬆️</span>
+          <span id="nav-turn-icon" style="font-size:22px;">⬆️</span>
           <div><div class="nav-dist" id="nav-dist">350 м</div><div style="font-size:11px;color:#cbd5e1;" id="nav-target-txt">Подача</div></div>
           <div class="pill" id="timer-pill" style="background:#FC3F1D;margin-left:6px;">45 с</div>
         </div>
@@ -722,14 +722,14 @@
     if (nearService.type === 'fuel' && save.money >= 150) { save.money -= 150; save.fuel = 100; }
     else if (nearService.type === 'repair' && save.money >= 200) { save.money -= 200; save.hp = 100; }
     else if (nearService.type === 'wash' && save.money >= 100) { save.money -= 100; save.dirt = 0; }
-    persist(); updateHUD();
+    playSfx('service'); showToast('✅ Обслуживание выполнено!'); persist(); updateHUD();
   };
   document.getElementById('sos-banner').onclick = () => { if (save.money >= 250) { save.money -= 250; save.fuel = 100; save.hp = 100; persist(); updateHUD(); } };
   document.getElementById('action-btn').onclick = () => {
     if (state === 'OFFER' && currentOrder) {
       clearInterval(offerTimer); state = 'PICKUP'; pointA = currentOrder.a; pointB = currentOrder.b; timeLeft = currentOrder.time;
       document.getElementById('nav-banner').style.display = 'flex'; document.getElementById('nav-target-txt').innerText = `Подача: ${pointA.name}`;
-      document.getElementById('action-btn').innerText = 'Едьте к точке А'; document.getElementById('action-btn').disabled = true; document.getElementById('skip-btn').style.display = 'none';
+      playSfx('nav'); document.getElementById('action-btn').innerText = 'Едьте к точке А'; document.getElementById('action-btn').disabled = true; document.getElementById('skip-btn').style.display = 'none';
     }
   };
   document.getElementById('skip-btn').onclick = () => { clearInterval(offerTimer); startSearching(); };
@@ -759,7 +759,7 @@
     else if (cruiseOn) car.speed += (5.0 - car.speed) * 0.05;
     else if (keys['KeyS'] || keys['ArrowDown']) { cruiseOn = false; car.speed += (-2.0 - car.speed) * 0.055; }
     else car.speed *= 0.968;
-    if (keys['Space']) { cruiseOn = false; car.speed *= 0.88; }
+    sfxTick++; if (keys['Space']) { cruiseOn = false; car.speed *= 0.88; if (Math.abs(car.speed) > 1.8 && sfxTick % 10 === 0) playSfx('brake'); } if (nitro && sfxTick % 14 === 0) playSfx('nitro');
 
     let steer = 0; const sens = cfg.steer / 1000;
     if (keys['KeyA'] || keys['ArrowLeft']) steer = -sens;
@@ -1084,6 +1084,8 @@
   </script>
 </body>
 </html>
+
+
 
 
 

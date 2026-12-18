@@ -1677,11 +1677,11 @@
         }
       }
 
-      const mw = mCanvas.width / dpr, mh = mCanvas.height / dpr;
+            const mw = mCanvas.width / dpr, mh = mCanvas.height / dpr;
       mCtx.fillStyle = '#151c2c'; mCtx.fillRect(0, 0, mw, mh);
       mCtx.save();
       if (radarZoomed) {
-        const sc = 0.11;
+        const sc = 0.085;
         mCtx.translate(mw / 2, mh / 2);
         mCtx.rotate(-car.angle - Math.PI / 2);
         mCtx.scale(sc, sc);
@@ -1694,18 +1694,13 @@
         mCtx.fillStyle = b.kind === 'sea_water' ? '#0369a1' : (b.kind === 'airport' ? '#64748b' : ((b.kind === 'park' || b.kind === 'mega_park') ? '#23533a' : (b.kind === 'city_mall' ? '#2563eb' : '#334155')));
         mCtx.fillRect(b.x, b.y, b.w, b.h);
       }
-      for (const cam of speedCameras) {
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.18)'; ctx.beginPath(); ctx.arc(cam.x, cam.y, 44, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(cam.x - 10, cam.y - 46, 20, 14, 4); ctx.fill();
-        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cam.x, cam.y - 39, 3.5, 0, Math.PI * 2); ctx.fill();
-      }
       for (const s of services) {
         mCtx.fillStyle = s.type === 'fuel' ? '#28cd41' : '#38bdf8';
-        mCtx.beginPath(); mCtx.arc(s.x, s.y, 26, 0, Math.PI * 2); mCtx.fill();
+        mCtx.beginPath(); mCtx.arc(s.x, s.y, 28, 0, Math.PI * 2); mCtx.fill();
       }
-      if (path.length > 1) {
+      if (path && path.length > 1) {
         mCtx.strokeStyle = state === 'PICKUP' ? '#FC3F1D' : '#FCE000';
-        mCtx.lineWidth = radarZoomed ? 26 : 45;
+        mCtx.lineWidth = radarZoomed ? 28 : 55;
         mCtx.lineCap = 'round';
         mCtx.beginPath(); mCtx.moveTo(path[0].x, path[0].y);
         for (let i = 1; i < path.length; i++) mCtx.lineTo(path[i].x, path[i].y);
@@ -1713,7 +1708,7 @@
       }
       if (target) {
         mCtx.fillStyle = state === 'PICKUP' ? '#FC3F1D' : '#FCE000';
-        mCtx.beginPath(); mCtx.arc(target.x, target.y, radarZoomed ? 38 : 65, 0, Math.PI * 2); mCtx.fill();
+        mCtx.beginPath(); mCtx.arc(target.x, target.y, radarZoomed ? 40 : 75, 0, Math.PI * 2); mCtx.fill();
       }
       mCtx.restore();
 
@@ -1730,12 +1725,14 @@
       mCtx.fill(); mCtx.stroke();
       mCtx.restore();
 
-      update(); requestAnimationFrame(draw);
+      update();
+      requestAnimationFrame(draw);
     }
     draw();
   </script>
 </body>
 </html>
+
 
 
 

@@ -820,8 +820,8 @@
     bindTouchBtn('btn-down', 'ArrowDown');
     bindTouchBtn('btn-nitro', 'ShiftLeft');
 
-    const openHorizLines =;
-    const openVertLines =;
+    const openHorizLines = new Array(1, 4, 7, 10, 14);
+    const openVertLines = new Array(1, 5, 7, 11, 13);
     const bots = Array.from({ length: 34 }, (_, i) => {
       const horiz = i % 2 === 0;
       const gridLine = horiz ? openHorizLines[i % openHorizLines.length] : openVertLines[i % openVertLines.length];
@@ -1874,6 +1874,7 @@
   </script>
 </body>
 </html>
+
 
 
 

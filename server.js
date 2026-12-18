@@ -163,6 +163,26 @@ app.post('/api/online', (req, res) => {
   res.json({ drivers: others, onlineCount: Object.keys(activeDrivers).length });
 });
 
+const chatMessages = [];
+
+// Онлайн-рация таксистов (обмен сообщениями)
+app.get('/api/chat', (req, res) => {
+  res.json(chatMessages.slice(-20));
+});
+
+app.post('/api/chat', (req, res) => {
+  const { name, text } = req.body || {};
+  if (!name || !text || !String(text).trim()) return res.status(400).json({ ok: false });
+  chatMessages.push({
+    id: Date.now() + '_' + Math.floor(Math.random() * 999),
+    name: String(name).trim().slice(0, 18),
+    text: String(text).trim().slice(0, 80),
+    time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  });
+  if (chatMessages.length > 40) chatMessages.shift();
+  res.json({ ok: true });
+});
+
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
@@ -170,4 +190,5 @@ app.get('*', (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Сервер запущен на порту ${PORT}`);
 });
+
 

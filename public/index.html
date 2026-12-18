@@ -216,7 +216,7 @@
         <div class="pill quest" id="quest-pill">🏆 Ивент: 0/5</div>
         <div class="pill">⛽ <div class="bar-wrap"><div class="bar-fill" id="fuel-fill"></div></div></div>
         <div class="pill">🔧 <div class="bar-wrap"><div class="bar-fill" id="hp-fill"></div></div></div>
-        <div class="pill btn" id="radio-btn">📻 Радио</div>
+        <div class="pill btn" id="radio-btn">📻 Радио</div><div class="pill btn" id="chat-btn">💬 Рация</div>
         <div class="pill btn" id="garage-btn">🚘 Гараж</div>
         <div class="pill btn" id="fleet-btn">🏢 Парк</div>
         <div class="pill btn" id="awards-btn" title="Достижения">🏅</div><div class="pill btn" id="leaders-hud-btn" title="Лидеры">🏆</div>
@@ -258,7 +258,7 @@
     </div>
   </div>
 
-  <div class="speedo"><div class="speedo-val" id="speed-val">0</div><div class="speedo-unit">КМ/Ч</div></div>
+  <div class="speedo" id="speedo-btn" title="Нажмите или клавиша C для круиз-контроля 80 км/ч" style="cursor:pointer;"><div class="speedo-val" id="speed-val">0</div><div class="speedo-unit" id="cruise-lbl">КМ/Ч</div></div>
 
   <div class="bottom-sheet">
     <div id="service-banner" style="display:none; background:#28cd41; color:#fff; padding:10px; border-radius:14px; text-align:center; font-weight:800; font-size:13px; margin-bottom:10px; cursor:pointer;"></div>
@@ -291,6 +291,25 @@
     </div>
 
     <div class="controls-hint">WASD / Стрелки — езда • Shift — Нитро • H — Гудок • Нажмите на карту для зума</div>
+  </div>
+
+  <div class="modal-bg" id="chat-modal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3>💬 Рация Водителей</h3>
+        <button onclick="document.getElementById('chat-modal').style.display='none'" style="border:none;background:none;font-size:20px;cursor:pointer;">✕</button>
+      </div>
+      <div id="chat-box" style="background:#f1f5f9;border-radius:16px;padding:10px;height:180px;overflow-y:auto;margin-bottom:10px;font-size:13px;text-align:left;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
+        <button class="btn-mini" style="padding:6px 10px;font-size:11px;" onclick="sendChatMsg('👋 Всем привет на линии!')">👋 Привет!</button>
+        <button class="btn-mini" style="padding:6px 10px;font-size:11px;" onclick="sendChatMsg('🔥 Высокий спрос в центре!')">🔥 Спрос!</button>
+        <button class="btn-mini" style="padding:6px 10px;font-size:11px;" onclick="sendChatMsg('📸 Осторожно, камеры на проспекте!')">📸 Камеры!</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="chat-input" class="field-input" placeholder="Сообщение в эфир..." maxlength="70" />
+        <button class="btn-mini" id="chat-send-btn" style="background:#28cd41;">Отпр.</button>
+      </div>
+    </div>
   </div>
 
   <div class="modal-bg" id="garage-modal">
@@ -438,7 +457,8 @@
     const CARS_DB = {
       econom: { id: 'econom', name: 'Hyundai Solaris', tariff: 'Эконом', price: 0, maxSpeed: 4.3, body: '#FCE000', roof: '#ffffff', stripe: true, desc: 'Классическое жёлтое такси' },
       comfort: { id: 'comfort', name: 'Kia K5', tariff: 'Комфорт', price: 1200, maxSpeed: 5.3, body: '#f5f5f7', roof: '#1c1c1e', stripe: true, desc: 'Панорамная крыша, +40% к цене' },
-      business: { id: 'business', name: 'Mercedes E-Class', tariff: 'Бизнес', price: 3500, maxSpeed: 6.4, body: '#18181b', roof: '#18181b', stripe: false, desc: 'Чёрный седан без шашечек, ×2 к цене' }
+      business: { id: 'business', name: 'Mercedes E-Class', tariff: 'Бизнес', price: 3500, maxSpeed: 6.4, body: '#18181b', roof: '#18181b', stripe: false, desc: 'Чёрный седан без шашечек, ×2 к цене' },
+      elite: { id: 'elite', name: 'Porsche Taycan', tariff: 'Элитный', price: 7500, maxSpeed: 7.4, body: '#0284c7', roof: '#0f172a', stripe: false, desc: 'Электроспорткар с неоном, ×2.5 к цене' }
     };
 
     const FLEET_DB = [
@@ -545,6 +565,25 @@
         audio.play().catch(() => {});
       } catch (e) {}
     }
+
+        function playSfx(kind) {
+      if (!cfg.sound) return;
+      if (kind === 'coin') {
+        playTone(987, 0.09, 'sine', 0.11);
+        setTimeout(() => playTone(1318, 0.22, 'sine', 0.11), 85);
+      } else if (kind === 'door') {
+        playTone(140, 0.08, 'triangle', 0.12);
+        setTimeout(() => playTone(95, 0.11, 'sawtooth', 0.1), 70);
+      } else if (kind === 'brake') {
+        playTone(420, 0.12, 'sawtooth', 0.03);
+      } else if (kind === 'nitro') {
+        playTone(260, 0.14, 'triangle', 0.04);
+      } else if (kind === 'fine') {
+        playTone(580, 0.14, 'square', 0.08);
+        setTimeout(() => playTone(420, 0.18, 'square', 0.08), 140);
+      }
+    }
+    let sfxTick = 0;
 
     function playTone(freq, dur, type = 'sine', vol = 0.08) {
       if (!cfg.sound || !freq) return;
@@ -803,7 +842,7 @@
     const keys = {};
     window.addEventListener('keydown', e => {
       keys[e.code] = true;
-      if (e.code === 'KeyH' && gameStarted) { playTone(440, 0.2, 'sawtooth', 0.08); showToast('📣 Би-бип! Дорогу такси!'); }
+      if (e.code === 'KeyC' && gameStarted) toggleCruise(); if (e.code === 'KeyH' && gameStarted) { playTone(440, 0.2, 'sawtooth', 0.08); showToast('📣 Би-бип! Дорогу такси!'); }
     });
     window.addEventListener('keyup', e => keys[e.code] = false);
 
@@ -892,9 +931,9 @@
       const dist = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
       const avail = ['econom'];
       if (save.owned.includes('comfort')) avail.push('comfort');
-      if (save.owned.includes('business')) avail.push('business');
+      if (save.owned.includes('business')) avail.push('business'); if (save.owned.includes('elite')) avail.push('elite');
       const tKey = avail[Math.floor(Math.random() * avail.length)];
-      const mult = tKey === 'business' ? 0.55 : (tKey === 'comfort' ? 0.36 : 0.24);
+      const mult = tKey === 'elite' ? 0.72 : (tKey === 'business' ? 0.55 : (tKey === 'comfort' ? 0.36 : 0.24));
       const inHotZone = activeHotZone && Math.hypot(a.x - activeHotZone.x, a.y - activeHotZone.y) < 520;
       const lgBonus = getDriverLeague(save).bonus;
       const surge = +((isNight ? 1.5 : 1.2) * (inHotZone ? 1.5 : 1.0) * lgBonus).toFixed(2);
@@ -1108,6 +1147,51 @@
     }
     setInterval(syncOnlinePosition, 450);
 
+        let cruiseOn = false;
+    function toggleCruise() {
+      cruiseOn = !cruiseOn;
+      const lbl = document.getElementById('cruise-lbl');
+      const sp = document.getElementById('speedo-btn');
+      if (lbl) lbl.innerText = cruiseOn ? 'КРУИЗ 80' : 'КМ/Ч';
+      if (sp) sp.style.borderColor = cruiseOn ? '#28cd41' : '#38bdf8';
+      showToast(cruiseOn ? '🚗 Круиз-контроль включён (80 км/ч)' : 'Круиз-контроль выключен');
+    }
+    document.getElementById('speedo-btn').onclick = toggleCruise;
+
+    window.sendChatMsg = async (customText) => {
+      const inp = document.getElementById('chat-input');
+      const txt = customText || inp.value.trim();
+      if (!txt) return;
+      if (!customText) inp.value = '';
+      try {
+        await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: save.name, text: txt })
+        });
+        loadChatMessages();
+      } catch (e) {}
+    };
+    document.getElementById('chat-send-btn').onclick = () => sendChatMsg();
+
+    async function loadChatMessages() {
+      try {
+        const res = await fetch('/api/chat');
+        if (!res.ok) return;
+        const msgs = await res.json();
+        const box = document.getElementById('chat-box');
+        if (!box) return;
+        box.innerHTML = msgs.length === 0
+          ? '<div style="color:#94a3b8;text-align:center;margin-top:60px;">Эфир пуст. Напишите первым!</div>'
+          : msgs.map(m => `<div style="margin-bottom:6px;padding:6px 10px;background:#fff;border-radius:10px;"><b>${m.name}</b> <span style="font-size:10px;color:#94a3b8;">${m.time}</span><div style="color:#1e293b;">${m.text}</div></div>`).join('');
+        box.scrollTop = box.scrollHeight;
+      } catch (e) {}
+    }
+
+    document.getElementById('chat-btn').onclick = () => {
+      loadChatMessages();
+      document.getElementById('chat-modal').style.display = 'flex';
+    };
     function calcCareerScore(p) {
       const fl = p.fleet ? ((p.fleet.solaris || 0) + (p.fleet.k5 || 0) + (p.fleet.merc || 0)) : 0;
       const ord = (p.history || []).length;
@@ -1234,10 +1318,10 @@
       const nitro = (keys['ShiftLeft'] || keys['ShiftRight']) && save.fuel > 5 && save.hp > 15;
       const tuneSpd = (save.tune && save.tune.speed) ? 1.18 : 1.0; const topSpeed = (save.fuel <= 0 || save.hp <= 10) ? 1.5 : (nitro ? ac.maxSpeed * 1.25 * tuneSpd : ac.maxSpeed * tuneSpd);
 
-      if (keys['KeyW'] || keys['ArrowUp']) car.speed += (topSpeed - car.speed) * 0.04;
-      else if (keys['KeyS'] || keys['ArrowDown']) car.speed += (-2.0 - car.speed) * 0.055;
+      if (keys['KeyW'] || keys['ArrowUp']) { cruiseOn = false; car.speed += (topSpeed - car.speed) * 0.04; } else if (cruiseOn && save.fuel > 0 && save.hp > 10) { car.speed += (5.0 - car.speed) * 0.05; }
+      else if (keys['KeyS'] || keys['ArrowDown']) { cruiseOn = false; car.speed += (-2.0 - car.speed) * 0.055; } else if (false) car.speed += (-2.0 - car.speed) * 0.055;
       else car.speed *= 0.968;
-      if (keys['Space']) car.speed *= 0.9;
+      sfxTick++; if (keys['Space']) { car.speed *= 0.9; if (Math.abs(car.speed) > 1.8 && sfxTick % 10 === 0) playSfx('brake'); } if (nitro && sfxTick % 14 === 0) playSfx('nitro');
 
       let targetSteer = 0;
       const steerSens = cfg.steer / 1000;
@@ -1262,7 +1346,7 @@
           save.money = Math.max(0, save.money - 150);
           persist(); updateHUD();
           playTone(1200, 0.12, 'square', 0.08);
-          showToast('📸 Камера скорости (>90 км/ч)! Штраф 150 ₽');
+          playSfx('fine'); showToast('📸 Камера скорости (>90 км/ч)! Штраф 150 ₽');
         }
       }
 
@@ -1286,7 +1370,7 @@
             if ((movingHoriz && horizRed) || (!movingHoriz && !horizRed)) {
               tl.fineCooldown = 5; save.money = Math.max(0, save.money - 100);
               save.rating = Math.max(1.0, +(save.rating - 0.04).toFixed(2));
-              persist(); updateHUD(); showToast('🚦 Проезд на красный! Штраф 100 ₽');
+              persist(); updateHUD(); playSfx('fine'); showToast('🚦 Проезд на красный! Штраф 100 ₽');
             }
           }
         }
@@ -1349,7 +1433,7 @@
         state = 'DROPOFF'; timeLeft += 20;
         document.getElementById('nav-target-txt').innerText = `В пути: ${pointB.name}`;
         document.getElementById('action-btn').innerText = 'Пассажир в салоне! Везите к точке Б';
-        showToast('Пассажир сел в авто');
+        playSfx('door'); showToast('Пассажир сел в авто');
       } else if (state === 'DROPOFF' && Math.hypot(car.x - pointB.x, car.y - pointB.y) < 46 && Math.abs(car.speed) < 2.2) {
         let tipEarned = 0;
         if (currentOrder.wish) {
@@ -1363,7 +1447,7 @@
         document.getElementById('combo-pill').innerText = `🔥 Серия: ×${Math.min(1.5, +(1 + cleanStreak * 0.1).toFixed(1)).toFixed(1)}`;
         save.rating = Math.min(5.0, +(save.rating + 0.02).toFixed(2));
         save.history.push({ tariff: currentOrder.tariff, price: totalEarned, from: currentOrder.a.name, to: currentOrder.b.name });
-        save.money += totalEarned;
+        save.money += totalEarned; playSfx('door'); setTimeout(() => playSfx('coin'), 150);
         if (isEventActive) save.quest = (save.quest || 0) + 1;
 
         if (isEventActive && save.quest >= 5) {
@@ -1887,6 +1971,13 @@
         }
       }
       const ac = CARS_DB[save.active];
+      if (save.active === 'elite') {
+        ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.angle);
+        ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 18;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.fillRect(-20, -12, 40, 24);
+        ctx.restore();
+      }
       drawCarModel(car.x, car.y, car.angle, ac.body, ac.roof, ac.stripe, isNight, false);
       ctx.restore();
 
@@ -1960,6 +2051,8 @@
   </script>
 </body>
 </html>
+
+
 
 
 

@@ -12,11 +12,11 @@
   "drv_1797570724434_2040": {
     "deviceId": "drv_1797570724434_2040",
     "name": "skanny",
-    "money": 108,
-    "rating": 3.82,
+    "money": 8,
+    "rating": 3.78,
     "orders": 1,
     "fleetCount": 0,
-    "score": 358,
-    "updatedAt": 1797590861146
+    "score": 258,
+    "updatedAt": 1797590887069
   }
 }

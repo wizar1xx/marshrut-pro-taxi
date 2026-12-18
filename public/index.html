@@ -839,15 +839,44 @@
     }
     ctx.setLineDash([]);
 
-    for (const b of blocks) {
-      ctx.fillStyle = b.kind === 'sea_water' ? '#0284c7' : (b.kind === 'stadium' ? '#16a34a' : (b.kind === 'airport' ? '#475569' : (b.kind === 'city_mall' ? '#1e3a8a' : (b.kind.includes('park') ? '#22c55e' : b.roof))));
-      ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
-      if (isEventActive && b.kind !== 'sea_water') { ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2; ctx.stroke(); }
+    for (let gx = 1; gx < GRID; gx++) for (let gy = 1; gy < 15; gy++) {
+      if (!isOpenIntersection(gx, gy)) continue;
+      const cx = gx * BLOCK, cy = gy * BLOCK;
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      for (let s = -26; s <= 20; s += 11) {
+        ctx.fillRect(cx - 52, cy + s, 12, 5); ctx.fillRect(cx + 40, cy + s, 12, 5);
+        ctx.fillRect(cx + s, cy - 52, 5, 12); ctx.fillRect(cx + s, cy + 40, 5, 12);
+      }
+    }
+
+    for (const b of blocks) drawDetailedBlock(b);
+
+    for (const tr of trees) {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.arc(tr.x + 4, tr.y + 5, tr.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isNight ? '#14532d' : '#16a34a'; ctx.beginPath(); ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2); ctx.fill();
+      if (tr.festive && isEventActive) {
+        ctx.fillStyle = '#FCE000'; ctx.beginPath(); ctx.arc(tr.x, tr.y, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FC3F1D'; ctx.beginPath(); ctx.arc(tr.x + 6, tr.y + 4, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    for (const tl of trafficLights) {
+      const hGreen = tl.phase < 6, hYel = tl.phase === 6 || tl.phase === 13, vGreen = tl.phase >= 7 && tl.phase < 13;
+      const hCol = hGreen ? '#28cd41' : (hYel ? '#FCE000' : '#ff3b30');
+      const vCol = vGreen ? '#28cd41' : (hYel ? '#FCE000' : '#ff3b30');
+      ctx.fillStyle = '#111'; ctx.fillRect(tl.x - 42, tl.y - 42, 12, 12);
+      ctx.fillStyle = hCol; ctx.beginPath(); ctx.arc(tl.x - 36, tl.y - 36, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.fillRect(tl.x + 30, tl.y - 42, 12, 12);
+      ctx.fillStyle = vCol; ctx.beginPath(); ctx.arc(tl.x + 36, tl.y - 36, 4.5, 0, Math.PI * 2); ctx.fill();
     }
 
     for (const s of services) {
-      ctx.fillStyle = s.type === 'fuel' ? '#28cd41' : '#007aff';
-      ctx.beginPath(); ctx.arc(s.x, s.y, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = s.type === 'fuel' ? 'rgba(40,205,65,0.28)' : (s.type === 'wash' ? 'rgba(56,189,248,0.28)' : 'rgba(0,122,255,0.28)');
+      ctx.beginPath(); ctx.arc(s.x, s.y, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = s.type === 'fuel' ? '#28cd41' : (s.type === 'wash' ? '#0ea5e9' : '#007aff');
+      ctx.beginPath(); ctx.roundRect(s.x - 16, s.y - 16, 32, 32, 8); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '15px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(s.type === 'fuel' ? '⛽' : (s.type === 'wash' ? '🚿' : '🔧'), s.x, s.y + 5);
     }
 
     const target = state === 'PICKUP' ? pointA : (state === 'DROPOFF' ? pointB : null);
@@ -900,6 +929,7 @@
   </script>
 </body>
 </html>
+
 
 
 

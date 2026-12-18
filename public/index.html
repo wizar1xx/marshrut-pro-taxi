@@ -443,22 +443,67 @@
   setInterval(() => { activeHotZone = HOT_SPOTS[Math.floor(Math.random() * HOT_SPOTS.length)]; if (gameStarted) showToast('🔥 Горячий спрос ×1.8: ' + activeHotZone.name); }, 45000);
 
 
-    function drawCarModel(x, y, angle, bodyColor, roofColor, hasTaxiSign, headlightsOn, isPlow = false) {
+    function drawCarModel(x, y, angle, bodyColor, roofColor, hasTaxiSign, headlightsOn, isPlow = false, isBraking = false) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+
+    // Конус фар в ночную смену
     if (headlightsOn) {
-      const grad = ctx.createRadialGradient(22, 0, 5, 110, 0, 95);
-      grad.addColorStop(0, 'rgba(255, 250, 210, 0.55)'); grad.addColorStop(1, 'rgba(255, 250, 210, 0)');
-      ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(20, -10); ctx.lineTo(140, -55); ctx.lineTo(140, 55); ctx.lineTo(20, 10); ctx.fill();
+      const grad = ctx.createRadialGradient(22, 0, 5, 130, 0, 110);
+      grad.addColorStop(0, 'rgba(255, 250, 210, 0.6)');
+      grad.addColorStop(1, 'rgba(255, 250, 210, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.moveTo(20, -10); ctx.lineTo(150, -60); ctx.lineTo(150, 60); ctx.lineTo(20, 10); ctx.fill();
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.roundRect(-22, -11, 46, 26, 7); ctx.fill();
-    ctx.fillStyle = '#111'; [[-15, -13], [11, -13], [-15, 10], [11, 10]].forEach(([wx, wy]) => ctx.fillRect(wx, wy, 8, 3));
-    ctx.fillStyle = bodyColor; ctx.beginPath(); ctx.roundRect(-22, -11, 44, 22, 6); ctx.fill();
-    ctx.fillStyle = '#1e242b'; ctx.beginPath(); ctx.roundRect(-14, -9, 26, 18, 4); ctx.fill();
-    ctx.fillStyle = roofColor; ctx.beginPath(); ctx.roundRect(-9, -7.5, 14, 15, 3); ctx.fill();
-    if (isPlow && isEventActive) { ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.roundRect(22, -15, 6, 30, 2); ctx.fill(); }
-    else if (hasTaxiSign) { ctx.fillStyle = '#FCE000'; ctx.fillRect(-3, -4, 4, 8); }
-    ctx.fillStyle = '#fff9c4'; ctx.fillRect(20, -9, 2.5, 4.5); ctx.fillRect(20, 4.5, 2.5, 4.5);
-    ctx.fillStyle = '#ff3b30'; ctx.fillRect(-22.5, -9, 2, 4.5); ctx.fillRect(-22.5, 4.5, 2, 4.5);
+
+    // Мягкая тень под кузовом
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath(); ctx.roundRect(-23, -11, 48, 26, 8); ctx.fill();
+
+    // Колёса и боковые зеркала
+    ctx.fillStyle = '#0f172a';
+    [[-16, -13.5], [11, -13.5], [-16, 10.5], [11, 10.5]].forEach(([wx, wy]) => ctx.fillRect(wx, wy, 9, 3));
+    ctx.fillStyle = bodyColor;
+    ctx.fillRect(6, -14, 3, 3); ctx.fillRect(6, 11, 3, 3);
+
+    // Основной кузов с контуром
+    ctx.fillStyle = bodyColor;
+    ctx.beginPath(); ctx.roundRect(-23, -11.5, 46, 23, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.stroke();
+
+    // Решётка радиатора и линии капота
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(21, -7, 2, 14);
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(10, -9); ctx.lineTo(20, -7); ctx.moveTo(10, 9); ctx.lineTo(20, 7); ctx.stroke();
+
+    // Панорамное остекление (лобовое и заднее стекло с бликом)
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.roundRect(-16, -9.5, 29, 19, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.25)';
+    ctx.beginPath(); ctx.moveTo(6, -7.5); ctx.lineTo(11, -6.5); ctx.lineTo(11, 6.5); ctx.lineTo(6, 7.5); ctx.fill();
+
+    // Крыша автомобиля
+    ctx.fillStyle = roofColor;
+    ctx.beginPath(); ctx.roundRect(-10, -8, 15, 16, 3.5); ctx.fill();
+
+    // Спецэлементы: отвал снегоуборщика с мигалкой или шашечки такси
+    if (isPlow && isEventActive) {
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.roundRect(22, -16, 6, 32, 2); ctx.fill();
+      const blink = Math.floor(Date.now() / 220) % 2 === 0;
+      ctx.fillStyle = blink ? '#fb923c' : '#7c2d12';
+      ctx.beginPath(); ctx.arc(-2, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+    } else if (hasTaxiSign) {
+      ctx.fillStyle = '#FCE000'; ctx.fillRect(-4, -4.5, 4.5, 9);
+      ctx.fillStyle = '#18181b'; ctx.fillRect(-2.5, -2.5, 1.5, 5);
+    }
+
+    // Передние фары и задние стоп-сигналы
+    ctx.fillStyle = '#fef9c3'; ctx.fillRect(21, -9.5, 2.5, 4.5); ctx.fillRect(21, 5, 2.5, 4.5);
+    ctx.fillStyle = isBraking ? '#ff1e1e' : '#b91c1c';
+    ctx.fillRect(-23.5, -9.5, 2.5, 4.5); ctx.fillRect(-23.5, 5, 2.5, 4.5);
+    if (isBraking) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
+      ctx.beginPath(); ctx.arc(-24, -7, 6, 0, Math.PI * 2); ctx.arc(-24, 7, 6, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -829,24 +874,50 @@
   }
 
   function draw() {
-    ctx.fillStyle = isNight ? '#1b202b' : '#3a414e'; ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+    ctx.fillStyle = isNight ? '#161b26' : '#333b48';
+    ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
     ctx.save(); ctx.translate(window.innerWidth / 2 - car.x, window.innerHeight / 2 - car.y);
 
-    ctx.strokeStyle = isNight ? '#475569' : '#94a3b8'; ctx.lineWidth = 2; ctx.setLineDash([18, 18]);
-    for (let i = 0; i <= GRID; i++) {
-      ctx.beginPath(); ctx.moveTo(i * BLOCK, 0); ctx.lineTo(i * BLOCK, WORLD_SIZE); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i * BLOCK); ctx.lineTo(WORLD_SIZE, i * BLOCK); ctx.stroke();
-    }
-    ctx.setLineDash([]);
+    // Осевая разметка и двойная сплошная на широких проспектах (каждый 4-й проспект)
+    const streetNames = ['ул. Петровская', 'пр. Ленина', 'ул. Чехова', 'Садовое кольцо', 'ул. Октябрьская', 'Кутузовский пр-т', 'ул. Фрунзе', 'наб. Пушкинская'];
+    for (let i = 1; i < GRID; i++) {
+      const pos = i * BLOCK;
+      const isAvenue = (i % 4 === 0);
 
+      if (isAvenue) {
+        // Двойная жёлтая сплошная на проспекте
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(pos - 2.5, 0); ctx.lineTo(pos - 2.5, 15 * BLOCK); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pos + 2.5, 0); ctx.lineTo(pos + 2.5, 15 * BLOCK); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, pos - 2.5); ctx.lineTo(WORLD_SIZE, pos - 2.5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, pos + 2.5); ctx.lineTo(WORLD_SIZE, pos + 2.5); ctx.stroke();
+      } else {
+        ctx.strokeStyle = isNight ? '#475569' : '#94a3b8'; ctx.lineWidth = 2; ctx.setLineDash([18, 18]);
+        ctx.beginPath(); ctx.moveTo(pos, 0); ctx.lineTo(pos, 15 * BLOCK); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, pos); ctx.lineTo(WORLD_SIZE, pos); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Названия улиц на асфальте
+      if (i < 15) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(streetNames[i % streetNames.length].toUpperCase(), pos + 150, 2 * BLOCK - 18);
+      }
+    }
+
+    // Пешеходные зебры и белые стоп-линии на перекрёстках
     for (let gx = 1; gx < GRID; gx++) for (let gy = 1; gy < 15; gy++) {
       if (!isOpenIntersection(gx, gy)) continue;
       const cx = gx * BLOCK, cy = gy * BLOCK;
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillStyle = 'rgba(255,255,255,0.48)';
       for (let s = -26; s <= 20; s += 11) {
         ctx.fillRect(cx - 52, cy + s, 12, 5); ctx.fillRect(cx + 40, cy + s, 12, 5);
         ctx.fillRect(cx + s, cy - 52, 5, 12); ctx.fillRect(cx + s, cy + 40, 5, 12);
       }
+      // Стоп-линии перед зеброй
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillRect(cx - 58, cy + 4, 4, 28); ctx.fillRect(cx + 54, cy - 32, 4, 28);
     }
 
     for (const b of blocks) drawDetailedBlock(b);
@@ -907,7 +978,19 @@
       ctx.beginPath(); ctx.arc(target.x, target.y, pulse, 0, Math.PI * 2); ctx.fill();
     }
 
-    for (const bot of bots) drawCarModel(bot.x, bot.y, bot.angle, bot.color, bot.color, false, isNight, bot.isPlow);
+        for (const bot of bots) {
+      if (bot.isBus) {
+        ctx.save(); ctx.translate(bot.x, bot.y); ctx.rotate(bot.angle);
+        ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.roundRect(-35, -12, 72, 26, 6); ctx.fill();
+        ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.roundRect(-35, -12, 70, 24, 6); ctx.fill();
+        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(-27, -10, 54, 20);
+        ctx.fillStyle = '#0369a1'; for (let wx = -20; wx <= 20; wx += 10) ctx.fillRect(wx, -10, 2.5, 20);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-16, -5, 10, 10); ctx.fillRect(8, -5, 10, 10);
+        ctx.restore();
+      } else {
+        drawCarModel(bot.x, bot.y, bot.angle, bot.color, bot.color, false, isNight, bot.isPlow);
+      }
+    }
 
     for (const od of onlineDrivers) {
       if (od.targetX !== undefined) { od.x += (od.targetX - od.x) * 0.25; od.y += (od.targetY - od.y) * 0.25; }
@@ -918,7 +1001,7 @@
     }
 
     const ac = CARS_DB[save.active];
-    drawCarModel(car.x, car.y, car.angle, ac.body, ac.roof, ac.stripe, isNight, false);
+    drawCarModel(car.x, car.y, car.angle, ac.body, ac.roof, ac.stripe, isNight, false, !!(keys['Space'] || keys['KeyS'] || keys['ArrowDown']));
     ctx.restore();
 
     if (cfg.snow && isEventActive && gameStarted) {
@@ -960,6 +1043,8 @@
   </script>
 </body>
 </html>
+
+
 
 
 

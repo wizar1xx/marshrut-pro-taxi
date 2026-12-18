@@ -2,12 +2,12 @@
   "dev_1797544452230_5140": {
     "deviceId": "dev_1797544452230_5140",
     "name": "Степан",
-    "money": 1080,
+    "money": 280,
     "rating": 2.35,
     "orders": 4,
-    "fleetCount": 1,
-    "score": 2580,
-    "updatedAt": 1797629050170
+    "fleetCount": 2,
+    "score": 2280,
+    "updatedAt": 1797629053084
   },
   "drv_1797570724434_2040": {
     "deviceId": "drv_1797570724434_2040",

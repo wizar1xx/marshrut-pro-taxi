@@ -1190,7 +1190,7 @@
 
     // Отправляем свои координаты в WebSocket 15 раз в секунду
     setInterval(() => {
-      if (!socket || socket.readyState !== WebSocket.OPEN || !db || !save) return;
+      if (!gameStarted || !socket || socket.readyState !== WebSocket.OPEN || !db || !save) return;
       const lg = getDriverLeague(save);
       socket.send(JSON.stringify({
         type: 'pos',
@@ -1245,138 +1245,20 @@
       const box = document.getElementById('online-list');
       let items = '<div class="car-item" style="border-color:#28cd41;"><div><b>👤 ' + save.name + ' (Вы)</b><div style="font-size:12px;color:#64748b;">' + getDistrictName(car.x, car.y) + '</div></div><b style="color:#16a34a;">На линии</b></div>';
       for (const od of onlineDrivers) {
-        const dist = Math.round(Math.hypot(od.x - car.x, od.y - car.y));
-        const dir = getDirectionArrow(od.x - car.x, od.y - car.y);
-        items += '<div class="car-item"><div><b>🚖 ' + od.name + '</b><div style="font-size:12px;color:#64748b;">' + getDistrictName(od.x, od.y) + ' • ' + dir + '</div></div><b>' + dist + ' м</b></div>';
-      }
-      box.innerHTML = items;
-      document.getElementById('online-modal').style.display = 'flex';
-    };
-    document.getElementById('chat-btn').onclick = () => {
-      document.getElementById('chat-modal').style.display = 'flex';
-    };
-
-    function calcCareerScore(p) {
-      const fl = p.fleet ? ((p.fleet.solaris || 0) + (p.fleet.k5 || 0) + (p.fleet.merc || 0)) : 0;
-      const ord = (p.history || []).length;
-      return Math.round((p.money || 0) + ord * 250 + fl * 500);
-    }
-        const AWARDS_DB = [
-      { id: 'first', title: 'Первый пассажир', desc: 'Выполнить 1 заказ', reward: 200, check: s => (s.history || []).length >= 1 },
-      { id: 'pro5', title: 'Опытный водитель', desc: 'Выполнить 5 заказов', reward: 500, check: s => (s.history || []).length >= 5 },
-      { id: 'rich', title: 'Успешный старт', desc: 'Накопить 3 000 ₽ на счёте', reward: 400, check: s => (s.money || 0) >= 3000 },
-      { id: 'biz', title: 'Бизнес-класс', desc: 'Купить Mercedes E-Class', reward: 800, check: s => (s.owned || []).includes('business') },
-      { id: 'boss', title: 'Владелец таксопарка', desc: 'Нанять хотя бы 1 авто в парк', reward: 500, check: s => s.fleet && ((s.fleet.solaris || 0) + (s.fleet.k5 || 0) + (s.fleet.merc || 0)) >= 1 }
-    ];
-
-    function checkAwards() {
-      if (!save.awards) save.awards = [];
-      for (const a of AWARDS_DB) {
-        if (!save.awards.includes(a.id) && a.check(save)) {
-          save.awards.push(a.id);
-          save.money += a.reward;
-          persist(); updateHUD();
-          playTone(1046, 0.35, 'sine', 0.1);
-          showToast(`🏅 Награда «${a.title}»! +${a.reward} ₽`);
+        if (od.targetX !== undefined) {
+          od.x += (od.targetX - od.x) * 0.25;
+          od.y += (od.targetY - od.y) * 0.25;
         }
+        const oc = CARS_DB[od.carId] || CARS_DB.econom;
+        drawCarModel(od.x, od.y, od.angle, oc.body, oc.roof, oc.stripe, isNight, false);
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.beginPath(); ctx.roundRect(od.x - 54, od.y - 36, 108, 20, 8); ctx.fill();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(od.name, od.x, od.y - 22);
+        ctx.restore();
       }
-    }
-
-    document.getElementById('awards-btn').onclick = () => {
-      checkAwards();
-      document.getElementById('awards-list').innerHTML = AWARDS_DB.map(a => {
-        const done = (save.awards || []).includes(a.id);
-        return `<div class="car-item" style="${done ? 'border-color:#28cd41;background:#f0fdf4;' : ''}"><div><b>${done ? '✅' : '🔒'} ${a.title}</b><div style="font-size:12px;color:#64748b;">${a.desc}</div></div><b style="color:${done ? '#16a34a' : '#0f172a'};">+${a.reward} ₽</b></div>`;
-      }).join('');
-      document.getElementById('awards-modal').style.display = 'flex';
-    };
-
-    let cleanStreak = 0;
-    async function openLeaders() {
-      syncLeaderToServer();
-      const box = document.getElementById('leaders-list');
-      box.innerHTML = '<div style="text-align:center;padding:16px;color:#64748b;font-weight:700;">Загрузка мирового рейтинга...</div>';
-      document.getElementById('leaders-modal').style.display = 'flex';
-
-      let arr = [];
-      try {
-        const res = await fetch('/api/leaders');
-        if (res.ok) arr = await res.json();
-      } catch (e) {}
-
-      if (!arr || arr.length === 0) {
-        arr = Object.values(db.list).map(p => ({
-          name: p.name,
-          money: p.money,
-          rating: p.rating,
-          orders: (p.history || []).length,
-          score: calcCareerScore(p)
-        })).sort((a, b) => b.score - a.score);
-      }
-
-      box.innerHTML = arr.map((p, idx) => {
-        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}.`));
-        return `<div class="car-item"><div><b>${medal} ${p.name}</b><div style="font-size:12px;color:#64748b;">★ ${Number(p.rating || 5).toFixed(2)} • Заказов: ${p.orders || 0} • Очки: ${p.score || 0}</div></div><b style="font-size:16px;">${p.money} ₽</b></div>`;
-      }).join('');
-    }
-    document.getElementById('leaders-menu-btn').onclick = openLeaders;
-    document.getElementById('leaders-hud-btn').onclick = openLeaders;
-
-        document.getElementById('sos-banner').onclick = () => {
-      if (save.money >= 250) {
-        save.money -= 250;
-        save.fuel = 100;
-        save.hp = 100;
-        persist(); updateHUD();
-        playTone(660, 0.25, 'sine', 0.1);
-        showToast('🆘 Техпомощь прибыла! Бак полон, авто отремонтировано');
-      } else {
-        showToast('Недостаточно средств (нужно 250 ₽)');
-      }
-    };
-    document.getElementById('service-banner').onclick = () => {
-      if (!nearService) return;
-      if (nearService.type === 'fuel' && save.money >= 150) { save.money -= 150; save.fuel = 100; showToast('Бак заправлен на 100%!'); }
-      else if (nearService.type === 'repair' && save.money >= 200) { save.money -= 200; save.hp = 100; showToast('Машина отремонтирована!'); } else if (nearService.type === 'wash' && save.money >= 100) { save.money -= 100; save.dirt = 0; showToast('🚿 Машина сияет чистотой! +50 ₽ к чаевым за заказы'); }
-      else showToast('Недостаточно средств');
-      persist(); updateHUD();
-    };
-
-    document.getElementById('action-btn').onclick = () => {
-      if (state === 'OFFER' && currentOrder) {
-        if (save.fuel <= 2) return showToast('Нет бензина! Заправьтесь на АЗС');
-        if (save.hp <= 10) return showToast('Машина разбита! Заедьте на СТО');
-        clearInterval(offerTimer);
-        state = 'PICKUP'; pointA = currentOrder.a; pointB = currentOrder.b; timeLeft = currentOrder.time;
-        document.getElementById('offer-bar-wrap').style.display = 'none';
-        document.getElementById('nav-banner').style.display = 'flex';
-        document.getElementById('nav-target-txt').innerText = `Подача: ${pointA.name}`;
-        document.getElementById('action-btn').innerText = 'Едьте по кратчайшему маршруту к точке А';
-        document.getElementById('action-btn').disabled = true;
-        document.getElementById('skip-btn').style.display = 'none';
-      }
-    };
-
-    document.getElementById('skip-btn').onclick = () => { clearInterval(offerTimer); showToast('Заказ пропущен'); startSearching(); };
-
-    setInterval(() => {
-      if (gameStarted && (state === 'PICKUP' || state === 'DROPOFF') && timeLeft > 0) {
-        timeLeft--; document.getElementById('timer-pill').innerText = `${timeLeft} с`;
-        if (timeLeft === 0) { save.rating = Math.max(1.0, +(save.rating - 0.2).toFixed(2)); persist(); updateHUD(); showToast('Время вышло! Пассажир ушёл'); startSearching(); }
-      }
-    }, 1000);
-    function update() {
-      if (cfg.snow) {
-        for (const sf of snowflakes) {
-          sf.y += sf.vy; sf.x += sf.vx;
-          if (sf.y > window.innerHeight) { sf.y = -5; sf.x = Math.random() * window.innerWidth; }
-          if (sf.x < 0) sf.x = window.innerWidth; if (sf.x > window.innerWidth) sf.x = 0;
-        }
-      }
-      if (!gameStarted) return;
-
-      for (const p of pedestrians) p.pos = (p.pos + p.speed) % ((p.bw + p.bh) * 2);
-      dashOffset = (dashOffset - 1.5) % 36;
 
       const ac = CARS_DB[save.active];
       const nitro = (keys['ShiftLeft'] || keys['ShiftRight']) && save.fuel > 5 && save.hp > 15;
@@ -2034,6 +1916,22 @@
           drawCarModel(bot.x, bot.y, bot.angle, (bot.isPlow && !isEventActive) ? '#e2e8f0' : bot.color, (bot.isPlow && !isEventActive) ? '#cbd5e1' : bot.color, false, isNight, bot.isPlow);
         }
       }
+      for (const od of onlineDrivers) {
+        if (od.targetX !== undefined) {
+          od.x += (od.targetX - od.x) * 0.25;
+          od.y += (od.targetY - od.y) * 0.25;
+        }
+        const oc = CARS_DB[od.carId] || CARS_DB.econom;
+        drawCarModel(od.x, od.y, od.angle, oc.body, oc.roof, oc.stripe, isNight, false);
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.beginPath(); ctx.roundRect(od.x - 54, od.y - 36, 108, 20, 8); ctx.fill();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(od.name, od.x, od.y - 22);
+        ctx.restore();
+      }
+
       const ac = CARS_DB[save.active];
       if (save.active === 'elite') {
         ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.angle);
@@ -2115,6 +2013,7 @@
   </script>
 </body>
 </html>
+
 
 
 

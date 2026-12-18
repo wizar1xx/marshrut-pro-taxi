@@ -754,6 +754,80 @@
     }
   }
 
+    function drawDetailedBlock(b) {
+    if (b.kind === 'sea_water') {
+      ctx.fillStyle = isEventActive ? '#172554' : '#0284c7';
+      ctx.fillRect(b.x - 60, b.y - 60, b.w + 120, b.h + 120);
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2;
+      const wv = Math.sin(Date.now() / 600 + b.x * 0.01) * 12;
+      ctx.beginPath(); ctx.moveTo(b.x + 20 + wv, b.y + 40); ctx.lineTo(b.x + 95 + wv, b.y + 40); ctx.stroke();
+      return;
+    }
+    ctx.fillStyle = isNight ? '#262e3d' : '#64748b';
+    ctx.beginPath(); ctx.roundRect(b.x - 10, b.y - 10, b.w + 20, b.h + 20, 18); ctx.fill();
+    ctx.strokeStyle = isEventActive ? '#f1f5f9' : '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+
+    if (b.kind === 'airport') {
+      ctx.fillStyle = isNight ? '#1e293b' : '#475569'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(b.x + 24, b.y + 24, b.w - 48, 86);
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.setLineDash([24, 20]);
+      ctx.beginPath(); ctx.moveTo(b.x + 50, b.y + 67); ctx.lineTo(b.x + b.w - 50, b.y + 67); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = isNight ? '#334155' : '#e2e8f0'; ctx.beginPath(); ctx.roundRect(b.x + 40, b.y + 150, b.w - 80, b.h - 170, 12); ctx.fill();
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(b.x + 60, b.y + 165, b.w - 120, 22);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('✈️ МЕЖДУНАРОДНЫЙ АЭРОПОРТ', b.x + b.w / 2, b.y + 225);
+    } else if (b.kind === 'stadium') {
+      ctx.fillStyle = isNight ? '#1e293b' : '#94a3b8'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 34); ctx.fill();
+      const fx = b.x + 44, fy = b.y + 44, fw = b.w - 88, fh = b.h - 88;
+      ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 12); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.strokeRect(fx + 10, fy + 10, fw - 20, fh - 20);
+      ctx.beginPath(); ctx.moveTo(fx + fw / 2, fy + 10); ctx.lineTo(fx + fw / 2, fy + fh - 10); ctx.stroke();
+      ctx.beginPath(); ctx.arc(fx + fw / 2, fy + fh / 2, 34, 0, Math.PI * 2); ctx.stroke();
+    } else if (b.kind === 'city_mall') {
+      ctx.fillStyle = isNight ? '#0f172a' : '#334155'; ctx.beginPath(); ctx.roundRect(b.x + 18, b.y + 18, b.w - 36, b.h - 36, 18); ctx.fill();
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(cx, cy, 88, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🏙️ СИТИ-ПЛАЗА', cx, cy + 5);
+    } else if (b.kind === 'fun_park') {
+      ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 16); ctx.fill();
+      const wx = b.x + b.w * 0.4, wy = b.y + b.h * 0.5, wr = 78;
+      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2); ctx.stroke();
+      const rot = Date.now() / 1500;
+      for (let i = 0; i < 10; i++) {
+        const a = rot + i * (Math.PI / 5), cx = wx + Math.cos(a) * wr, cy = wy + Math.sin(a) * wr;
+        ctx.fillStyle = i % 2 === 0 ? '#FCE000' : '#38bdf8'; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (b.kind === 'cargo_port') {
+      ctx.fillStyle = isNight ? '#1e293b' : '#64748b'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#dc2626' : '#2563eb';
+        ctx.fillRect(b.x + 30 + c * 62, b.y + 34 + r * 42, 48, 22);
+      }
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🏭 ГРУЗОВОЙ ПОРТ', b.x + b.w / 2, b.y + b.h - 22);
+    } else if (b.kind === 'park' || b.kind === 'mega_park') {
+      ctx.fillStyle = isNight ? '#163324' : '#3f8f52'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill();
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(b.x + b.w / 2 - 8, b.y + 10, 16, b.h - 20); ctx.fillRect(b.x + 10, b.y + b.h / 2 - 8, b.w - 20, 16);
+      ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, b.kind === 'mega_park' ? 54 : 24, 0, Math.PI * 2); ctx.fill();
+    } else if (b.kind === 'promenade') {
+      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
+      ctx.fillStyle = '#22c55e'; ctx.fillRect(b.x + 12, b.y + 12, b.w - 24, 30);
+      ctx.fillStyle = '#78350f'; ctx.fillRect(b.x + b.w / 2 - 16, b.y + b.h - 6, 32, 48);
+    } else if (b.kind === 'skyscraper') {
+      ctx.fillStyle = isNight ? '#1e293b' : '#475569'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 12); ctx.fill();
+      ctx.fillStyle = isNight ? '#0f172a' : '#1e3a8a'; ctx.beginPath(); ctx.roundRect(b.x + 14, b.y + 14, b.w - 28, b.h - 28, 8); ctx.fill();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.roundRect(b.x + 8, b.y + 8, b.w, b.h, 10); ctx.fill();
+      ctx.fillStyle = isNight ? '#3f3b38' : '#e2d5c3'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 10); ctx.fill();
+      ctx.fillStyle = isNight ? '#2a2d34' : b.roof; ctx.beginPath(); ctx.roundRect(b.x + 9, b.y + 9, b.w - 18, b.h - 18, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(b.x + 16, b.y + b.h / 2); ctx.lineTo(b.x + b.w - 16, b.y + b.h / 2); ctx.stroke();
+      ctx.fillStyle = isNight ? '#fde047' : '#f59e0b';
+      for (let wx = b.x + 16; wx < b.x + b.w - 20; wx += 22) { ctx.fillRect(wx, b.y + 2.5, 10, 4); ctx.fillRect(wx, b.y + b.h - 6.5, 10, 4); }
+    }
+  }
+
   function draw() {
     ctx.fillStyle = isNight ? '#1b202b' : '#3a414e'; ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
     ctx.save(); ctx.translate(window.innerWidth / 2 - car.x, window.innerHeight / 2 - car.y);
@@ -826,5 +900,7 @@
   </script>
 </body>
 </html>
+
+
 
 

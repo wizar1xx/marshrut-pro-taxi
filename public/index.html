@@ -1001,7 +1001,7 @@
       persist();
       document.getElementById('driver-badge').innerHTML = `<span class="dot-y"></span> ${save.name}`;
       document.getElementById('start-screen').style.display = 'none';
-      gameStarted = true; updateHUD(); startSearching();
+      gameStarted = true; updateHUD(); startSearching(); syncOnlinePosition();
     };
     document.getElementById('menu-btn').onclick = () => {
       gameStarted = false; clearTimeout(searchTimer); clearInterval(offerTimer);
@@ -1064,7 +1064,7 @@
     }, 45000);
 
     let onlineDrivers = new Array();
-    setInterval(async () => {
+    async function syncOnlinePosition() {
       if (!gameStarted || !db || !save) return;
       try {
         const lg = getDriverLeague(save);
@@ -1083,12 +1083,30 @@
         });
         if (res.ok) {
           const data = await res.json();
-          onlineDrivers = data.drivers || new Array();
+          const incoming = data.drivers || new Array();
+          const nextList = new Array();
+          for (const d of incoming) {
+            const existing = onlineDrivers.find(o => o.deviceId === d.deviceId);
+            if (existing) {
+              existing.targetX = d.x;
+              existing.targetY = d.y;
+              existing.angle = d.angle;
+              existing.name = d.name;
+              existing.carId = d.carId;
+              nextList.push(existing);
+            } else {
+              d.targetX = d.x;
+              d.targetY = d.y;
+              nextList.push(d);
+            }
+          }
+          onlineDrivers = nextList;
           const op = document.getElementById('online-pill');
-          if (op) op.innerText = 'В сети: ' + (data.onlineCount || 1);
+          if (op) op.innerText = '🟢 ' + (data.onlineCount || 1) + ' в сети';
         }
       } catch (e) {}
-    }, 1500);
+    }
+    setInterval(syncOnlinePosition, 450);
 
     function calcCareerScore(p) {
       const fl = p.fleet ? ((p.fleet.solaris || 0) + (p.fleet.k5 || 0) + (p.fleet.merc || 0)) : 0;
@@ -1942,6 +1960,7 @@
   </script>
 </body>
 </html>
+
 
 
 

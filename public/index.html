@@ -473,8 +473,8 @@
 
   function bindTouchBtn(btnId, keyCode) {
     const el = document.getElementById(btnId); if (!el) return;
-    const s = (e) => { e.preventDefault(); keys[code] = true; el.classList.add('pressed'); };
-    const end = (e) => { e.preventDefault(); keys[code] = false; el.classList.remove('pressed'); };
+    const s = (e) => { e.preventDefault(); keys[keyCode] = true; el.classList.add('pressed'); };
+    const end = (e) => { e.preventDefault(); keys[keyCode] = false; el.classList.remove('pressed'); };
     el.addEventListener('touchstart', s); el.addEventListener('touchend', end); el.addEventListener('mousedown', s); el.addEventListener('mouseup', end);
   }
   bindTouchBtn('btn-left', 'ArrowLeft'); bindTouchBtn('btn-right', 'ArrowRight');
@@ -624,7 +624,7 @@
     persist();
     document.getElementById('driver-badge').innerHTML = `<span class="dot-y"></span> ${save.name}`;
     document.getElementById('start-screen').style.display = 'none';
-    gameStarted = true; updateHUD(); startSearching();
+    gameStarted = true; window.focus(); updateHUD(); startSearching();
   };
   document.getElementById('menu-btn').onclick = () => { gameStarted = false; clearTimeout(searchTimer); clearInterval(offerTimer); refreshProfileMenu(); document.getElementById('start-screen').style.display = 'flex'; };
 
@@ -714,7 +714,7 @@
     else if (cruiseOn) car.speed += (5.0 - car.speed) * 0.05;
     else if (keys['KeyS'] || keys['ArrowDown']) { cruiseOn = false; car.speed += (-2.0 - car.speed) * 0.055; }
     else car.speed *= 0.968;
-    if (keys['Space']) { cruiseOn = false; car.speed *= 0.9; }
+    if (keys['Space']) { cruiseOn = false; car.speed *= 0.88; }
 
     let steer = 0; const sens = cfg.steer / 1000;
     if (keys['KeyA'] || keys['ArrowLeft']) steer = -sens;
@@ -826,4 +826,5 @@
   </script>
 </body>
 </html>
+
 

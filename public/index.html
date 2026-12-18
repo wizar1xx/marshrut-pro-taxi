@@ -404,7 +404,7 @@
       if ((gx + gy) % 2 === 0 && !['sea_water', 'airport', 'stadium', 'cargo_port'].includes(kind)) pedestrians.push({ bx: bx - 5, by: by - 5, bw: bw + 10, bh: bh + 10, pos: Math.random() * 600, speed: 0.45, coat: '#1e3a8a', hat: '#FC3F1D' });
     }
 
-    function isOpenInt(gx, gy) { return gx > 0 && gx < GRID && gy > 0 && gy < 15 && !isBlocked(gx - 1, gy, gx, gy) && !isBlocked(gx, gy, gx + 1, gy) && !isBlocked(gx, gy - 1, gx, gy) && !isBlocked(gx, gy, gx, gy + 1); }
+    function isOpenInt(gx, gy) { return gx > 0 && gx < GRID && gy > 0 && gy < 15 && !isRoadBlocked(gx - 1, gy, gx, gy) && !isRoadBlocked(gx, gy, gx + 1, gy) && !isRoadBlocked(gx, gy - 1, gx, gy) && !isRoadBlocked(gx, gy, gx, gy + 1); }
     for (let gx = 1; gx < GRID; gx++) for (let gy = 1; gy < 15; gy++) if (isOpenInt(gx, gy) && (gx + gy) % 2 === 0) trafficLights.push({ x: gx * BLOCK, y: gy * BLOCK, phase: (gx * 3 + gy * 5) % 14, fineCooldown: 0 });
     setInterval(() => { for (const tl of trafficLights) { tl.phase = (tl.phase + 1) % 14; if (tl.fineCooldown > 0) tl.fineCooldown--; } }, 1000);
 
@@ -549,7 +549,7 @@
         q.sort((a, b) => a.d - b.d); const cur = q.shift(), k = `${cur.gx},${cur.gy}`;
         if (vis.has(k)) continue; vis.add(k); if (cur.gx === ex && cur.gy === ey) break;
         for (const nb of [{ gx: cur.gx + 1, gy: cur.gy }, { gx: cur.gx - 1, gy: cur.gy }, { gx: cur.gx, gy: cur.gy + 1 }, { gx: cur.gx, gy: cur.gy - 1 }]) {
-          if (nb.gx < 1 || nb.gx >= GRID || nb.gy < 1 || nb.gy > 15 || isBlocked(cur.gx, cur.gy, nb.gx, nb.gy)) continue;
+          if (nb.gx < 1 || nb.gx >= GRID || nb.gy < 1 || nb.gy > 15 || isRoadBlocked(cur.gx, cur.gy, nb.gx, nb.gy)) continue;
           const nk = `${nb.gx},${nb.gy}`, nd = cur.d + BLOCK;
           if (distMap[nk] === undefined || nd < distMap[nk]) { distMap[nk] = nd; prev[nk] = k; q.push({ gx: nb.gx, gy: nb.gy, d: nd }); }
         }

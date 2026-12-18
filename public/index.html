@@ -210,7 +210,7 @@
     <div class="hud-col">
       <div class="hud-row">
         <div class="pill online">● На линии</div>
-        <div class="pill light" id="driver-badge"><span class="dot-y"></span> Степан</div>
+        <div class="pill light" id="driver-badge"><span class="dot-y"></span> Водитель</div><div class="pill" id="league-pill" style="background:#334155;border-color:#facc15;">🥉 Бронза</div><div class="pill" id="online-pill" style="background:#0f172a;border-color:#28cd41;">🟢 1 в сети</div>
         <div class="pill" id="money-pill">0 ₽</div>
         <div class="pill" id="rating-pill">★ 5.00</div>
         <div class="pill quest" id="quest-pill">🏆 Ивент: 0/5</div>
@@ -895,7 +895,9 @@
       if (save.owned.includes('business')) avail.push('business');
       const tKey = avail[Math.floor(Math.random() * avail.length)];
       const mult = tKey === 'business' ? 0.55 : (tKey === 'comfort' ? 0.36 : 0.24);
-      const surge = isNight ? 1.5 : 1.2;
+      const inHotZone = activeHotZone && Math.hypot(a.x - activeHotZone.x, a.y - activeHotZone.y) < 520;
+      const lgBonus = getDriverLeague(save).bonus;
+      const surge = +((isNight ? 1.5 : 1.2) * (inHotZone ? 1.5 : 1.0) * lgBonus).toFixed(2);
 
       const wishes = [
         { id: 'fast', text: '⚡ Спешу! Успей с запасом 12+ сек (+150 ₽)', tip: 150 },
@@ -925,7 +927,7 @@
       document.getElementById('order-tariff').style.color = isVip ? '#fff' : '#18181b';
       document.getElementById('order-dist').innerText = `~${currentOrder.km} км`;
       const sTag = document.getElementById('surge-tag');
-      sTag.style.display = 'inline-block'; sTag.innerText = isNight ? '🌙 ×1.5' : '⚡ ×1.2';
+      sTag.style.display = 'inline-block'; sTag.innerText = inHotZone ? 🔥 КЭФ × : (isNight ? 🌙 × : ⚡ ×);
       document.getElementById('order-price').innerText = `+${currentOrder.price} ₽`;
       document.getElementById('txt-a').innerText = `Откуда: ${a.name}`;
       document.getElementById('txt-b').innerText = `Куда: ${b.name}`;
@@ -1039,6 +1041,56 @@
       } else showToast('Недостаточно средств');
     };
 
+        function getDriverLeague(p) {
+      const sc = calcCareerScore(p);
+      if (sc >= 30000) return { title: '👑 Легенда', color: '#eab308', bonus: 1.2 };
+      if (sc >= 15000) return { title: '💎 Платина', color: '#38bdf8', bonus: 1.12 };
+      if (sc >= 6000)  return { title: '🥇 Золото', color: '#facc15', bonus: 1.07 };
+      if (sc >= 2000)  return { title: '🥈 Серебро', color: '#cbd5e1', bonus: 1.03 };
+      return { title: '🥉 Бронза', color: '#d97706', bonus: 1.0 };
+    }
+
+    // Горячие зоны повышенного спроса (КЭФ x1.8)
+    const HOT_SPOTS = [
+      { x: 14.5 * BLOCK, y: 3.5 * BLOCK, name: 'Аэропорт' },
+      { x: 9 * BLOCK, y: 8 * BLOCK, name: 'Сити-Плаза' },
+      { x: 2 * BLOCK, y: 2 * BLOCK, name: 'Стадион' },
+      { x: 8 * BLOCK, y: 14.5 * BLOCK, name: 'Набережная' },
+      { x: 15 * BLOCK, y: 13 * BLOCK, name: 'Грузовой Порт' }
+    ];
+    let activeHotZone = HOT_SPOTS[0];
+    setInterval(() => {
+      activeHotZone = HOT_SPOTS[Math.floor(Math.random() * HOT_SPOTS.length)];
+      if (gameStarted) showToast(`🔥 Горячий спрос ×1.8 в районе: ${activeHotZone.name}!`);
+    }, 45000);
+
+    // Живые игроки в онлайне
+    let onlineDrivers = [];
+    setInterval(async () => {
+      if (!gameStarted || !db || !save) return;
+      try {
+        const lg = getDriverLeague(save);
+        const res = await fetch('/api/online', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            deviceId: db.deviceId,
+            name: save.name,
+            x: Math.round(car.x),
+            y: Math.round(car.y),
+            angle: +car.angle.toFixed(2),
+            carId: save.active,
+            league: lg.title
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          onlineDrivers = data.drivers || [];
+          const op = document.getElementById('online-pill');
+          if (op) op.innerText = `🟢 ${data.onlineCount || 1} в сети`;
+        }
+      } catch (e) {}
+    }, 1500);
     function calcCareerScore(p) {
       const fl = p.fleet ? ((p.fleet.solaris || 0) + (p.fleet.k5 || 0) + (p.fleet.merc || 0)) : 0;
       const ord = (p.history || []).length;
@@ -1790,6 +1842,14 @@
         ctx.fillText(state === 'PICKUP' ? 'А' : 'Б', target.x, target.y + 4);
       }
 
+      if (activeHotZone) {
+        const hzPulse = 240 + Math.sin(Date.now() / 300) * 25;
+        const hzGrad = ctx.createRadialGradient(activeHotZone.x, activeHotZone.y, 20, activeHotZone.x, activeHotZone.y, hzPulse);
+        hzGrad.addColorStop(0, 'rgba(249, 115, 22, 0.26)');
+        hzGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = hzGrad;
+        ctx.beginPath(); ctx.arc(activeHotZone.x, activeHotZone.y, hzPulse, 0, Math.PI * 2); ctx.fill();
+      }
       for (const ych of yachts) {
         ych.x += Math.sin(Date.now() / 1200 + ych.y) * 0.15;
         ctx.save(); ctx.translate(ych.x, ych.y);
@@ -1849,6 +1909,14 @@
         for (let i = 1; i < path.length; i++) mCtx.lineTo(path[i].x, path[i].y);
         mCtx.stroke();
       }
+      if (activeHotZone) {
+        mCtx.fillStyle = 'rgba(249, 115, 22, 0.35)';
+        mCtx.beginPath(); mCtx.arc(activeHotZone.x, activeHotZone.y, 260, 0, Math.PI * 2); mCtx.fill();
+      }
+      for (const od of onlineDrivers) {
+        mCtx.fillStyle = '#28cd41';
+        mCtx.beginPath(); mCtx.arc(od.x, od.y, radarZoomed ? 45 : 85, 0, Math.PI * 2); mCtx.fill();
+      }
       if (target) {
         mCtx.fillStyle = state === 'PICKUP' ? '#FC3F1D' : '#FCE000';
         mCtx.beginPath(); mCtx.arc(target.x, target.y, radarZoomed ? 40 : 75, 0, Math.PI * 2); mCtx.fill();
@@ -1875,6 +1943,8 @@
   </script>
 </body>
 </html>
+
+
 
 
 

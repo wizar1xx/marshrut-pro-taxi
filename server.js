@@ -137,6 +137,32 @@ app.post('/api/leaders', async (req, res) => {
   res.json({ ok: true });
 });
 
+const activeDrivers = {};
+
+// Обмен координатами живых игроков в реальном времени
+app.post('/api/online', (req, res) => {
+  const { deviceId, name, x, y, angle, carId, league, isEvent } = req.body || {};
+  const now = Date.now();
+  if (deviceId && name) {
+    activeDrivers[deviceId] = {
+      deviceId,
+      name: String(name).slice(0, 18),
+      x: Number(x) || 900,
+      y: Number(y) || 900,
+      angle: Number(angle) || 0,
+      carId: carId || 'econom',
+      league: league || 'Бронза',
+      updatedAt: now
+    };
+  }
+  // Удаляем тех, кто не выходил на связь больше 10 секунд
+  for (const id of Object.keys(activeDrivers)) {
+    if (now - activeDrivers[id].updatedAt > 10000) delete activeDrivers[id];
+  }
+  const others = Object.values(activeDrivers).filter(d => d.deviceId !== deviceId);
+  res.json({ drivers: others, onlineCount: Object.keys(activeDrivers).length });
+});
+
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
@@ -144,3 +170,4 @@ app.get('*', (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Сервер запущен на порту ${PORT}`);
 });
+

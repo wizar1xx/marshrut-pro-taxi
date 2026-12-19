@@ -360,7 +360,7 @@
     document.getElementById('minimap-box').onclick = () => { radarZoomed = !radarZoomed; document.getElementById('map-mode-label').innerText = radarZoomed ? 'РАДАР ×1' : 'ВЕСЬ ГОРОД'; };
     function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.style.opacity = 1; clearTimeout(t._tid); t._tid = setTimeout(() => t.style.opacity = 0, 2500); }
 
-    const snowflakes = Array.from({ length: 80 }, () => ({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight, r: 1.5 + Math.random() * 2.5, vy: 0.7 + Math.random() * 1.3, vx: -0.4 + Math.random() * 0.8 }));
+    const engineSmoke = []; const snowflakes = Array.from({ length: 80 }, () => ({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight, r: 1.5 + Math.random() * 2.5, vy: 0.7 + Math.random() * 1.3, vx: -0.4 + Math.random() * 0.8 }));
     const BLOCK = 300, ROAD = 92, GRID = 18, WORLD_SIZE = GRID * BLOCK;
     const blocks = [], trees = [], services = [], trafficLights = [], pedestrians = [], yachts = [];
     const roofColors = ['#9c4a3b', '#52657a', '#a67b56', '#4a5568', '#7c4d5b'];
@@ -564,7 +564,26 @@
     document.getElementById('menu-btn').onclick = () => { gameStarted = false; clearTimeout(searchTimer); clearInterval(offerTimer); refreshProfileMenu(); document.getElementById('start-screen').style.display = 'flex'; };
     document.getElementById('action-btn').onclick = () => { if (state === 'OFFER' && currentOrder) { clearInterval(offerTimer); state = 'PICKUP'; pointA = currentOrder.a; pointB = currentOrder.b; timeLeft = currentOrder.time; playSfx('nav'); document.getElementById('nav-banner').style.display = 'flex'; document.getElementById('nav-target-txt').innerText = 'Подача: ' + pointA.name; document.getElementById('action-btn').disabled = true; document.getElementById('skip-btn').style.display = 'none'; } };
     document.getElementById('skip-btn').onclick = () => { clearInterval(offerTimer); startSearching(); };
-    document.getElementById('garage-btn').onclick = () => { document.getElementById('cars-list').innerHTML = Object.values(CARS_DB).map(c => `<div class="car-item"><div><b>${c.name}</b><div style="font-size:12px;color:#666;">${c.desc}</div></div><button class="btn-buy" onclick="buyCar('${c.id}')">${save.active === c.id ? 'Выбрана' : (save.owned.includes(c.id) ? 'Сесть' : c.price + ' ₽')}</button></div>`).join(''); document.getElementById('garage-modal').style.display = 'flex'; };
+    window.buyTune = (type, cost) => {
+      if (!save.tune) save.tune = { speed: false, eco: false, armor: false };
+      if (save.tune[type]) return;
+      if (save.money < cost) return showToast('Недостаточно средств');
+      save.money -= cost; save.tune[type] = true; persist(); updateHUD();
+      playSfx('service'); showToast('🔧 Тюнинг установлен!');
+      document.getElementById('garage-btn').click();
+    };
+    document.getElementById('garage-btn').onclick = () => {
+      if (!save.tune) save.tune = { speed: false, eco: false, armor: false };
+      const carsHtml = Object.values(CARS_DB).map(c => `<div class="car-item ${save.active === c.id ? 'selected' : ''}"><div><b>${c.name}</b><div style="font-size:12px;color:#666;">${c.desc}</div></div><button class="btn-buy ${save.owned.includes(c.id) ? 'owned' : ''}" onclick="buyCar('${c.id}')">${save.active === c.id ? 'Выбрана' : (save.owned.includes(c.id) ? 'Сесть' : c.price + ' ₽')}</button></div>`).join('');
+      const tuneHtml = `
+        <h4 style="margin:12px 0 8px;">🔧 Тюнинг и надёжность</h4>
+        <div class="car-item"><div><b>🚀 Чип-тюнинг (+18% скорость)</b><div style="font-size:12px;color:#666;">Повышает максимальную скорость</div></div><button class="btn-buy ${save.tune.speed ? 'owned' : ''}" onclick="buyTune('speed', 900)">${save.tune.speed ? 'Установлено' : '900 ₽'}</button></div>
+        <div class="car-item"><div><b>⛽ Эко-прошивка (-35% расход)</b><div style="font-size:12px;color:#666;">Экономит бензин на всех авто</div></div><button class="btn-buy ${save.tune.eco ? 'owned' : ''}" onclick="buyTune('eco', 850)">${save.tune.eco ? 'Установлено' : '850 ₽'}</button></div>
+        <div class="car-item"><div><b>🛡️ Усиленный кузов (-50% урон)</b><div style="font-size:12px;color:#666;">Защищает от ДТП и износа</div></div><button class="btn-buy ${save.tune.armor ? 'owned' : ''}" onclick="buyTune('armor', 1100)">${save.tune.armor ? 'Установлено' : '1100 ₽'}</button></div>
+      `;
+      document.getElementById('cars-list').innerHTML = carsHtml + tuneHtml;
+      document.getElementById('garage-modal').style.display = 'flex';
+    };
     window.buyCar = id => { const c = CARS_DB[id]; if (save.owned.includes(id)) { save.active = id; persist(); document.getElementById('garage-btn').click(); } else if (save.money >= c.price) { save.money -= c.price; save.owned.push(id); save.active = id; persist(); updateHUD(); document.getElementById('garage-btn').click(); } };
     document.getElementById('fleet-btn').onclick = () => { document.getElementById('fleet-list').innerHTML = FLEET_DB.map(f => `<div class="car-item"><div><b>${f.name} (${save.fleet[f.id] || 0})</b></div><button class="btn-buy" onclick="buyFleet('${f.id}')">${f.cost} ₽</button></div>`).join(''); document.getElementById('fleet-modal').style.display = 'flex'; };
     window.buyFleet = id => { const f = FLEET_DB.find(x => x.id === id); if (save.money >= f.cost) { save.money -= f.cost; save.fleet[id] = (save.fleet[id] || 0) + 1; persist(); updateHUD(); document.getElementById('fleet-btn').click(); } };
@@ -735,7 +754,18 @@
         const oc = CARS_DB[od.carId] || CARS_DB.econom; drawCarModel(od.x, od.y, od.angle, oc.body, oc.roof, oc.stripe, isNight, false, false);
         ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(od.name, od.x, od.y - 22);
       }
-      const ac = CARS_DB[save.active]; drawCarModel(car.x, car.y, car.angle, ac.body, ac.roof, ac.stripe, isNight, false, !!(keys['Space'] || keys['KeyS'] || keys['ArrowDown']));
+      const ac = CARS_DB[save.active];
+      if (save.hp < 35 && gameStarted && Math.random() < (save.hp < 15 ? 0.55 : 0.25)) {
+        engineSmoke.push({ x: car.x + Math.cos(car.angle) * 16, y: car.y + Math.sin(car.angle) * 16, r: 4 + Math.random() * 4, alpha: 0.65, vx: (Math.random() - 0.5) * 0.6, vy: -0.6 - Math.random() * 0.6 });
+      }
+      for (let i = engineSmoke.length - 1; i >= 0; i--) {
+        const sm = engineSmoke[i];
+        sm.x += sm.vx; sm.y += sm.vy; sm.r += 0.18; sm.alpha -= 0.015;
+        if (sm.alpha <= 0) { engineSmoke.splice(i, 1); continue; }
+        ctx.fillStyle = save.hp < 15 ? `rgba(30,41,59,${sm.alpha})` : `rgba(148,163,184,${sm.alpha})`;
+        ctx.beginPath(); ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2); ctx.fill();
+      }
+      drawCarModel(car.x, car.y, car.angle, ac.body, ac.roof, ac.stripe, isNight, false, !!(keys['Space'] || keys['KeyS'] || keys['ArrowDown']));
       ctx.restore();
 
       const mw = mCanvas.width / dpr, mh = mCanvas.height / dpr; mCtx.fillStyle = '#151c2c'; mCtx.fillRect(0, 0, mw, mh); mCtx.save();
@@ -751,6 +781,8 @@
   </script>
 </body>
 </html>
+
+
 
 
 
